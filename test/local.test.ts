@@ -1,15 +1,15 @@
 import assert from 'node:assert/strict';
-import { test } from 'node:test';
+import { test, type TestContext } from 'node:test';
 import { execFileSync } from 'node:child_process';
 import {mkdtemp,rm} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {fileURLToPath} from 'node:url';
-import {start} from '../src/server.mjs';
+import {start} from '../src/server.js';
 
-const cli=fileURLToPath(new URL('../src/cli.mjs',import.meta.url));
-const cmd=(cwd,...args)=>execFileSync(process.execPath,[cli,...args],{cwd,encoding:'utf8',stdio:['ignore','pipe','pipe']});
-async function project(t,demo){
+const cli=fileURLToPath(new URL('../src/cli.js',import.meta.url));
+const cmd=(cwd: string,...args: string[])=>execFileSync(process.execPath,[cli,...args],{cwd,encoding:'utf8',stdio:['ignore','pipe','pipe']});
+async function project(t: TestContext,demo: boolean){
  const dir=await mkdtemp(join(tmpdir(),'screen-specs-test-'));
  t.after(()=>rm(dir,{recursive:true,force:true}));
  cmd(dir,'init',...(demo?['--demo']:[]));
@@ -31,10 +31,15 @@ test('empty project can start without a reference image',async t=>{
 test('local HTTP loads UI and PNG; writes match export and older drafts are rejected',async t=>{
  const dir=await project(t,true);
  const {server,origin}=await start(dir,{port:0});
- t.after(()=>new Promise(ok=>server.close(ok)));
- assert.equal(server.address().address,'127.0.0.1');
+ t.after(()=>new Promise<void>((ok,bad)=>server.close(error=>error ? bad(error) : ok())));
+ const address = server.address();
+ assert.ok(address && typeof address !== 'string');
+ assert.equal(address.address,'127.0.0.1');
  const root=await fetch(origin);
  assert.match(await root.text(),/Screen Specs/);
+ const script = await fetch(origin + '/app.js');
+ assert.match(script.headers.get('content-type') ?? '', /text\/javascript/);
+ assert.match(await script.text(), /document/);
  const img=await fetch(origin+'/api/image?path=assets%2Frefund.png');
  assert.equal(img.headers.get('content-type'),'image/png');
  assert.deepEqual([...new Uint8Array(await img.arrayBuffer()).slice(0,8)],[137,80,78,71,13,10,26,10]);
@@ -52,7 +57,7 @@ test('local HTTP loads UI and PNG; writes match export and older drafts are reje
  assert.equal(updated.status,200);
  assert.equal((await put()).status,409);
  const exported=await fetch(origin+'/api/export');
- assert.match(exported.headers.get('content-disposition'),/attachment/);
+ assert.match(exported.headers.get('content-disposition') ?? '',/attachment/);
  assert.deepEqual(await exported.json(),normalized);
  assert.deepEqual(JSON.parse(cmd(dir,'export')),normalized);
 });

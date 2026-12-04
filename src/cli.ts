@@ -1,14 +1,16 @@
 #!/usr/bin/env node
 import { fileURLToPath } from 'node:url';
-import { init, readSpecs } from './storage.mjs';
-import { start } from './server.mjs';
+import { init, readSpecs } from './storage.js';
+import { start } from './server.js';
+
+import { hasCode } from './errors.js';
 
 const help='Usage: screen-specs init [--demo] | dev [--port PORT] | export';
 try {
   const [cmd,...args]=process.argv.slice(2);
   if(!cmd || ((cmd==='--help'||cmd==='-h') && !args.length)) console.log(help);
   else if(cmd==='init'&&(args.length===0||(args.length===1&&args[0]==='--demo'))){
-    await init(process.cwd(),args.length===1,fileURLToPath(new URL('../templates/',import.meta.url)));
+    await init(process.cwd(),args.length===1,fileURLToPath(new URL('../../templates/',import.meta.url)));
     console.log('screen-specs/specs.json を作成しました。screen-specs dev で開きます。');
   } else if (cmd==='export'&&!args.length) {
     console.log(JSON.stringify((await readSpecs(process.cwd())).data,null,2));
@@ -17,6 +19,6 @@ try {
     console.log('Screen Specs: '+origin);
   } else { console.error(help); process.exitCode=2; }
 } catch (e) {
-  console.error(e.code==='EADDRINUSE'?'ポートが使用中です。別の --port を指定してください。':e.message);
+  console.error(hasCode(e,'EADDRINUSE')?'ポートが使用中です。別の --port を指定してください。':e instanceof Error ? e.message : String(e));
   process.exitCode=1;
 }

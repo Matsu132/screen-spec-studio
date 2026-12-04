@@ -5,8 +5,26 @@
   "description": "Local screen specifications for humans and coding agents",
   "license": "MIT",
   "type": "module",
-  "bin": { "screen-specs": "./src/cli.mjs" },
-  "engines": { "node": ">=22" },
-  "files": ["src", "ui", "templates", "README.md"],
-  "scripts": { "test": "node --test" }
+  "bin": {
+    "screen-specs": "./dist/src/cli.js"
+  },
+  "engines": {
+    "node": ">=22"
+  },
+  "files": [
+    "dist/src",
+    "dist/ui",
+    "templates",
+    "README.md"
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.json && node --input-type=module -e \"import { copyFileSync } from 'node:fs'; for (const file of ['index.html', 'style.css']) copyFileSync('ui/' + file, 'dist/ui/' + file);\"",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "npm run build && node --test dist/test/*.test.js",
+    "prepack": "npm run build"
+  },
+  "devDependencies": {
+    "@types/node": "22.20.7",
+    "typescript": "7.0.2"
+  }
 }
