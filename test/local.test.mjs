@@ -5,9 +5,9 @@ import {mkdtemp,rm} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {fileURLToPath} from 'node:url';
-import {start} from '../src/server.mjs';
+import {start} from '../dist/src/server.js';
 
-const cli=fileURLToPath(new URL('../src/cli.mjs',import.meta.url));
+const cli=fileURLToPath(new URL('../dist/src/cli.js',import.meta.url));
 const cmd=(cwd,...args)=>execFileSync(process.execPath,[cli,...args],{cwd,encoding:'utf8',stdio:['ignore','pipe','pipe']});
 async function project(t,demo){
  const dir=await mkdtemp(join(tmpdir(),'screen-specs-test-'));
@@ -35,6 +35,12 @@ test('local HTTP loads UI and PNG; writes match export and older drafts are reje
  assert.equal(server.address().address,'127.0.0.1');
  const root=await fetch(origin);
  assert.match(await root.text(),/Screen Specs/);
+ const script=await fetch(origin+'/app.js');
+ assert.match(script.headers.get('content-type'),/javascript/);
+ assert.match(await script.text(),/function renderList/);
+ const css=await fetch(origin+'/style.css');
+ assert.equal(css.status,200);
+ assert.match(await css.text(),/prefers-reduced-motion/);
  const img=await fetch(origin+'/api/image?path=assets%2Frefund.png');
  assert.equal(img.headers.get('content-type'),'image/png');
  assert.deepEqual([...new Uint8Array(await img.arrayBuffer()).slice(0,8)],[137,80,78,71,13,10,26,10]);

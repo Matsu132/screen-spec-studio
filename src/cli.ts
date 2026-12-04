@@ -1,7 +1,8 @@
 #!/usr/bin/env node
+import { errorCode, errorMessage } from './types.js';
 import { fileURLToPath } from 'node:url';
-import { init, readSpecs } from './storage.mjs';
-import { start } from './server.mjs';
+import { init, readSpecs } from './storage.js';
+import { start } from './server.js';
 
 const help='Usage: screen-specs init [--demo] | dev [--port PORT] | export';
 try {
@@ -17,6 +18,6 @@ try {
     console.log('Screen Specs: '+origin);
   } else { console.error(help); process.exitCode=2; }
 } catch (e) {
-  console.error(e.code==='EADDRINUSE'?'ポートが使用中です。別の --port を指定してください。':e.message);
+  console.error(errorCode(e)==='EADDRINUSE'?'ポートが使用中です。別の --port を指定してください。':errorMessage(e));
   process.exitCode=1;
 }

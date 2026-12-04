@@ -1,0 +1,20 @@
+[agents]
+enabled = true
+default_subagent_model = "gpt-6.2-sol"
+default_subagent_reasoning_effort = "high"
+
+[agents.default]
+description = "汎用の調査・実装・検証を行うサブエージェント"
+config_file = "agents/default.toml"
+
+[agents.explorer]
+description = "コードと仕様を調査し、変更箇所と制約を報告する"
+config_file = "agents/explorer.toml"
+
+[agents.worker]
+description = "担当範囲を実装し、関連する検証を実行する"
+config_file = "agents/worker.toml"
+
+[agents.reviewer]
+description = "変更差分をレビューし、不具合・回帰・検証不足を報告する"
+config_file = "agents/reviewer.toml"

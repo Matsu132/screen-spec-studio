@@ -1,8 +1,8 @@
 # Screen Spec Studio · 画面設計書
-開発者とAIが同じ画面仕様を読める、ローカルの設計書UIです。開発依存として導入し、プロダクションのビルドには組み込みません。Node.js 22+ / npm が必要です。GitHubでソースを公開している試作です。npmレジストリには未公開です。
+開発者とAIが同じ画面仕様を読める、ローカルの設計書UIです。開発依存として導入し、プロダクションのビルドには組み込みません。Node.js 26.14.0+ / npm が必要です。GitHubでソースを公開している試作です。npmレジストリには未公開です。
 
 ## 既存プロジェクトで試す
-まずこのリポジトリをクローンし、そのルートで `npm pack --ignore-scripts` を実行します。生成された `screen-specs-local-0.1.0.tgz` を試したいプロジェクトのルートにコピーし、そこで以下を実行してください。
+まずこのリポジトリをクローンし、そのルートで `npm ci` → `npm pack` を実行します。生成された `screen-specs-local-0.1.0.tgz` を試したいプロジェクトのルートにコピーし、そこで以下を実行してください。
 
 ```sh
 npm install -D --offline ./screen-specs-local-0.1.0.tgz
@@ -24,3 +24,20 @@ npx --no-install screen-specs dev
 サーバーは127.0.0.1のみで待ち受け、外部API、DB、クラウド、実行時依存を使いません。画像は1枚5 MiB、仕様書は512 KiBまで。まだテスト結果やStorybookには連携しません。「未定義」は仕様の有無を表し、実装の検証済みを意味しません。複数人同時編集の保証はありません。
 
 このリポジトリのルートで `npm test` を実行できます。デモの返金画面と画像は架空です。実案件の仕様や画像を公開リポジトリにコミットしないでください。ライセンスは [MIT](LICENSE) です。
+
+## 開発
+
+Node.js 26.14.0、TypeScript 7.0.2（確認時のlatest安定版）を使用します。Node.jsのバージョンは `.nvmrc` / `.node-version`、開発依存は `package-lock.json` に固定しています。
+
+```sh
+npm ci
+npm run typecheck
+npm test
+npm pack
+```
+
+`src/*.ts` と `ui/app.ts` を `dist/` にコンパイルし、HTML・CSS・テンプレートもコピーします。配布物はコンパイル済みのため、利用先でTypeScriptのインストールは不要です。`npm pack --ignore-scripts` を使う場合は事前に `npm run build` が必要です。
+
+Codexのサブエージェント設定は `.codex/config.toml` と `.codex/agents/`、作業指示は [AGENTS.md](AGENTS.md)、UI UX Pro MaxによるUI方針は [docs/ui-design.md](docs/ui-design.md) を参照してください。全サブエージェントのモデルは `gpt-6.2-sol`、推論は `high` に揃えています。プロジェクト設定が読み込まれる信頼済みの環境で、新しいCodexセッションから適用してください。
+
+`.agents/skills/` にはUI UX Pro Max（検索スクリプト・データ・MITライセンス付き）と、このライブラリ専用のベストプラクティススキルを同梱しています。利用先へのnpm配布物には含めません。
