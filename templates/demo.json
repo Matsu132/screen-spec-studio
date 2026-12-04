@@ -1,0 +1,29 @@
+{
+  "version": 1,
+  "screens": [
+    {
+      "id": "refund-new",
+      "title": "返金を登録する",
+      "category": "返金",
+      "description": "金額と返金先を入力して保存する、架空の画面例です。",
+      "image": { "path": "assets/refund.png", "alt": "金額と返金先の入力欄、保存できない旨の通知と再試行ボタンが並ぶ画面" },
+      "fields": [
+        { "id":"amount", "label":"金額", "type":"number", "required":true, "rules":"1円以上の整数を入力する。" },
+        { "id":"recipient", "label":"返金先", "type":"select", "required":true, "rules":"登録済みの相手から1名を選ぶ。" }
+      ],
+      "behaviors": [
+        { "id":"single-submit", "title":"保存中は二重送信しない", "given":"入力が正しい", "when":"保存を押して応答を待っている", "then":"保存ボタンを無効にする。" },
+        { "id":"keep-draft", "title":"保存に失敗しても入力を残す", "given":"3,000円とAさんを入力した", "when":"保存リクエストが失敗する", "then":"金額と返金先を残し、エラーと再試行ボタンを表示する。" }
+      ]
+    },
+    {
+      "id": "refund-list",
+      "title": "返金一覧",
+      "category": "返金",
+      "description": "画像と項目が未定義の例です。",
+      "image": null,
+      "fields": [],
+      "behaviors": []
+    }
+  ]
+}
