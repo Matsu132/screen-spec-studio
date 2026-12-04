@@ -4,6 +4,8 @@
 
 ## 同梱スキル
 
+- 利用先のAI向け手順は [skills/screen-spec-studio/SKILL.md](skills/screen-spec-studio/SKILL.md) です。CLI・データ形式を変更したらこのスキルも更新し、npm配布に含まれることを確認してください。
+
 - ライブラリの実装・レビューでは [.agents/skills/screen-spec-studio/SKILL.md](.agents/skills/screen-spec-studio/SKILL.md) を使用してください。
 - UI変更では [.agents/skills/ui-ux-pro-max/SKILL.md](.agents/skills/ui-ux-pro-max/SKILL.md) を使用してください。検索用スクリプトとデータも同梱しています。
 

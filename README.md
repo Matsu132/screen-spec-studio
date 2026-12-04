@@ -41,3 +41,16 @@ npm pack
 Codexのサブエージェント設定は `.codex/config.toml` と `.codex/agents/`、作業指示は [AGENTS.md](AGENTS.md)、UI UX Pro MaxによるUI方針は [docs/ui-design.md](docs/ui-design.md) を参照してください。全サブエージェントのモデルは `gpt-6.2-sol`、推論は `high` に揃えています。プロジェクト設定が読み込まれる信頼済みの環境で、新しいCodexセッションから適用してください。
 
 `.agents/skills/` にはUI UX Pro Max（検索スクリプト・データ・MITライセンス付き）と、このライブラリ専用のベストプラクティススキルを同梱しています。利用先へのnpm配布物には含めません。
+
+## 利用先のAI向けスキル
+
+[skills/screen-spec-studio/SKILL.md](skills/screen-spec-studio/SKILL.md) に、導入、画面仕様に沿った実装、JSON形式、更新、画像登録、競合対応をまとめています。この利用者向けスキルはnpmパッケージにも含みます。
+
+Codexで自動検出させるには、利用先プロジェクトのルートで以下を実行し、AIセッションを開き直してください。既存の同名スキルがある場合は差分を確認してから更新します。
+
+```sh
+mkdir -p .agents/skills/screen-spec-studio-usage
+cp -i node_modules/@screen-specs/local/skills/screen-spec-studio/SKILL.md .agents/skills/screen-spec-studio-usage/SKILL.md
+```
+
+他のAI開発ツールでもこのSKILL.mdを読み込めます。自動検出の配置先は各ツールの手順に従ってください。
