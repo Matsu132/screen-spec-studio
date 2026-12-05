@@ -23,6 +23,11 @@ test('init is explicit, demo exported as structured JSON, existing files kept',a
  assert.equal(data.screens[1].fields.length,0);
  assert.throws(()=>cmd(dir,'init'), /すでにあります/);
  assert.equal(cmd(dir,'export'),before);
+ const html=cmd(dir,'export','--format','html');
+ assert.match(html,/^<!doctype html>/);
+ assert.match(html,/<html lang="ja">/);
+ assert.match(html,/src="assets\/refund\.png"/);
+ assert.match(html,/<table>/);
 });
 test('empty project can start without a reference image',async t=>{
  const dir=await project(t,false);
