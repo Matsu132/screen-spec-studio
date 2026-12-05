@@ -86,8 +86,8 @@ npx --no-install screen-specs dev
 
 ## 画像の登録
 
-1. PNG / JPEG / WebP / GIFの画像を `screen-specs/assets/` に配置する（1枚5 MiBまで）。
-2. 画面のimageへ `assets/ファイル名.png` とaltを設定する。外部URL・SVG・親ディレクトリ参照・シンボリックリンクは使わない。
+1. 画面編集でPNG / JPEG / WebP / GIF（1枚5 MiBまで）を選ぶか、画像を `screen-specs/assets/` に配置する。
+2. 取り込み後、画面のimageに設定された相対パスと代替テキストを確認する。外部URL・SVG・親ディレクトリ参照・シンボリックリンクは使わない。
 3. UIで表示を確認する。OCRや画像からの仕様自動生成は提供しない。画像のみ、fields/behaviorsが空の下書きも有効。
 
 ## エラー対応と共有

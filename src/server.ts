@@ -5,7 +5,7 @@ import { createServer } from 'node:http';
 import { randomBytes } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { join } from 'node:path';
-import { AppError, LIMIT, bounded, readSpecs, writeSpecs, readImage } from './storage.js';
+import { AppError, LIMIT, bounded, readSpecs, writeSpecs, readImage, writeImage } from './storage.js';
 
 const ui = fileURLToPath(new URL('../ui/',import.meta.url));
 const staticAssets: Record<string, [string, string]> = {'/':['index.html','text/html; charset=utf-8'],'/app.js':['app.js','text/javascript; charset=utf-8'],'/style.css':['style.css','text/css; charset=utf-8']};
@@ -26,6 +26,15 @@ async function body(req: IncomingMessage): Promise<unknown> {
   }
   try { return JSON.parse(Buffer.concat(chunks).toString('utf8')); }
   catch { throw new AppError(400,'送信されたJSONが正しくありません。'); }
+}
+async function imageBody(req: IncomingMessage): Promise<Buffer> {
+  const chunks: Buffer[]=[];let bytes=0;
+  for await (const c of req) {
+    bytes+=c.length;
+    if(bytes>5*1024*1024) throw new AppError(413,'画像は1枚5 MiB以下にしてください。');
+    chunks.push(c);
+  }
+  return Buffer.concat(chunks);
 }
 export async function start(project: string,{port=4173}: { port?: number } = {}) {
   await readSpecs(project);
@@ -50,6 +59,12 @@ export async function start(project: string,{port=4173}: { port?: number } = {})
       }
       if(req.method==='GET' && u.pathname==='/api/image'){
         const asset=await readImage(project,u.searchParams.get('path'));return plain(res,200,asset.type,asset.data);
+      }
+      if(req.method==='POST' && u.pathname==='/api/image'){
+        const type=req.headers['content-type'];
+        if(req.headers.origin!==origin||req.headers['x-screen-specs-token']!==token||typeof type!=='string') return json(res,403,{error:'編集ページを再読み込みしてください。'});
+        const asset=await writeImage(project,type,await imageBody(req));
+        return json(res,201,asset);
       }
       if(req.method==='PUT' && u.pathname==='/api/specs'){
         if(req.headers.origin!==origin||req.headers['x-screen-specs-token']!==token||req.headers['content-type']!=='application/json') return json(res,403,{error:'編集ページを再読み込みしてください。'});

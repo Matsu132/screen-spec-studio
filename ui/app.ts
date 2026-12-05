@@ -82,7 +82,20 @@ function edit(){
  const idLabel=input('画面ID（英小文字・数字・ハイフン）',draft,'id',slug);
  if(!newScreen)idLabel.querySelector('input')!.readOnly=true;
  const base=card('基本情報',[el('div',{class:'two'},idLabel,input('画面名',draft,'title',{required:true,max:120})),input('カテゴリ',draft,'category',{max:80}),input('画面の説明',draft,'description',{rows:3,max:3000})],'wide');
- const img=card('参考画像',[input('画像の相対パス（任意）',image,'path',{placeholder:'assets/refund.png',max:260}),input('画像の説明（代替テキスト）',image,'alt',{max:240}),el('p',{class:'quiet'},'screen-specs/assets/ に先に画像を置いてください。PNG・JPEG・WebP・GIF対応。')],'wide');
+ const file=el('input',{type:'file',accept:'image/png,image/jpeg,image/webp,image/gif'}) as HTMLInputElement;
+ file.addEventListener('change',async()=>{
+  const selectedFile=file.files?.[0];if(!selectedFile||!state)return;
+  if(selectedFile.size>5*1024*1024){status('画像は1枚5 MiB以下にしてください。',true);file.value='';return;}
+  const current=state;const target=image;file.disabled=true;status('参考画像を取り込んでいます…');
+  try{
+   const res=await fetch('/api/image',{method:'POST',headers:{'Content-Type':selectedFile.type,'X-Screen-Specs-Token':current.token},body:selectedFile});
+   const data=await res.json();if(!res.ok)throw Error(data.error||'画像を取り込めません。');
+   if(draft!==currentDraft)return;
+   target.path=data.path;status('画像を取り込みました。代替テキストを確認して保存してください。');edit();
+  }catch(err){status(err instanceof Error?err.message:'画像を取り込めません。',true);file.value='';}
+  finally{file.disabled=false;}
+ });
+ const img=card('参考画像',[el('label',{},'画像ファイル（PNG・JPEG・WebP・GIF、5 MiB以下）',file),input('画像の相対パス（任意）',image,'path',{placeholder:'assets/refund.png',max:260}),input('画像の説明（代替テキスト）',image,'alt',{max:240}),el('p',{class:'quiet'},'選択した画像は screen-specs/assets/ に取り込みます。取り込み後に代替テキストを確認してください。')],'wide');
  const groups=<K extends 'fields' | 'behaviors'>(kind: K, noun: string, make: () => Screen[K][number], renderRow: (row: Screen[K][number]) => Child)=>card(noun,[
   ...currentDraft[kind].map((row,index)=>el('fieldset',{'data-kind':kind},el('legend',{},noun+' '+(index+1)),renderRow(row),action('この行を削除','secondary danger',()=>{currentDraft[kind].splice(index,1);edit();}))),
   action('＋ '+noun+'を追加','secondary',()=>{(currentDraft[kind] as (Field | Behavior)[]).push(make());edit();const rows=editor.querySelectorAll('fieldset[data-kind='+kind+']');rows[rows.length-1]?.querySelector('input')?.focus();})
