@@ -1,5 +1,6 @@
 #!/usr/bin/env node
 import { errorCode, errorMessage } from './types.js';
+import { formatHtml } from './html.js';
 import { fileURLToPath } from 'node:url';
 import { init, readSpecs } from './storage.js';
 import { start } from './server.js';
