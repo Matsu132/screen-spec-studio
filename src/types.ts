@@ -3,7 +3,7 @@ export type SpecStatus = 'draft' | 'review' | 'confirmed';
 export interface Field { id: string; label: string; type: FieldType; required: boolean; rules: string }
 export interface Behavior { id: string; title: string; given: string; when: string; then: string }
 export interface ScreenImage { path: string; alt: string }
-export interface Screen { id: string; title: string; category: string; description: string; status: SpecStatus; image: ScreenImage | null; fields: Field[]; behaviors: Behavior[] }
+export interface Screen { id: string; title: string; category: string; description: string; status: SpecStatus; reviewedAt: string | null; reviewDueAt: string | null; image: ScreenImage | null; fields: Field[]; behaviors: Behavior[] }
 export interface Specs { version: 1; screens: Screen[] }
 export interface SpecsState { data: Specs; revision: string }
 export interface ApiState extends SpecsState { token: string }
