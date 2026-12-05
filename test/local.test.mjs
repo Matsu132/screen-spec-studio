@@ -6,6 +6,7 @@ import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {start} from '../dist/src/server.js';
+import {matchesReviewDate} from '../dist/src/review.js';
 
 const cli=fileURLToPath(new URL('../dist/src/cli.js',import.meta.url));
 const cmd=(cwd,...args)=>execFileSync(process.execPath,[cli,...args],{cwd,encoding:'utf8',stdio:['ignore','pipe','pipe']});
@@ -20,6 +21,8 @@ test('init is explicit, demo exported as structured JSON, existing files kept',a
  const before=cmd(dir,'export');
  const data=JSON.parse(before);
  assert.equal(data.screens[0].status,'draft');
+ assert.equal(data.screens[0].reviewedAt,null);
+ assert.equal(data.screens[0].reviewDueAt,null);
  assert.equal(data.screens[0].image.path,'assets/refund.png');
  assert.equal(data.screens[1].fields.length,0);
  assert.throws(()=>cmd(dir,'init'), /すでにあります/);
@@ -54,12 +57,18 @@ test('local HTTP loads UI and PNG; writes match export and older drafts are reje
  const normalized=structuredClone(read.data);
  normalized.screens[0].title='返金を登録する（確認済み）';
  normalized.screens[0].status='confirmed';
- normalized.screens.push({id:'draft-only',title:'画像だけの下書き',category:'試作',description:'',status:'draft',image:{path:'assets/refund.png',alt:'参考'},fields:[],behaviors:[]});
+ normalized.screens[0].reviewedAt='2026-05-20';
+ normalized.screens[0].reviewDueAt='2027-05-20';
+ normalized.screens.push({id:'draft-only',title:'画像だけの下書き',category:'試作',description:'',status:'draft',reviewedAt:null,reviewDueAt:null,image:{path:'assets/refund.png',alt:'参考'},fields:[],behaviors:[]});
  assert.equal((await put({...normalized,version:2})).status,400);
  assert.equal((await put({...normalized,screens:normalized.screens.map((s,i)=>i? s:{...s,status:'unknown'})})).status,400);
+ assert.equal((await put({...normalized,screens:normalized.screens.map((s,i)=>i? s:{...s,reviewDueAt:'2026-02-30'})})).status,400);
  const updated=await put(normalized);
  assert.equal(updated.status,200);
- assert.equal((await updated.json()).data.screens[0].status,'confirmed');
+ const saved=await updated.json();
+ assert.equal(saved.data.screens[0].status,'confirmed');
+ assert.equal(saved.data.screens[0].reviewedAt,'2026-05-20');
+ assert.equal(saved.data.screens[0].reviewDueAt,'2027-05-20');
  assert.equal((await put()).status,409);
  const exported=await fetch(origin+'/api/export');
  assert.match(exported.headers.get('content-disposition'),/attachment/);
@@ -70,4 +79,12 @@ test('status schema enumerates the supported workflow states',async()=>{
  const schema=JSON.parse(await readFile(new URL('../schemas/screen-specs.schema.json',import.meta.url),'utf8'));
  assert.ok(schema.$defs.screen.required.includes('status'));
  assert.deepEqual(schema.$defs.screen.properties.status.enum,['draft','review','confirmed']);
+ assert.ok(schema.$defs.screen.required.includes('reviewedAt'));
+ assert.equal(schema.$defs.screen.properties.reviewDueAt.oneOf[0].format,'date');
+});
+test('review date filters identify overdue, scheduled and unset specifications',()=>{
+ assert.equal(matchesReviewDate('2026-12-04','overdue','2026-12-05'),true);
+ assert.equal(matchesReviewDate('2026-12-05','scheduled','2026-12-05'),true);
+ assert.equal(matchesReviewDate(null,'unscheduled','2026-12-05'),true);
+ assert.equal(matchesReviewDate('2026-12-04','scheduled','2026-12-05'),false);
 });

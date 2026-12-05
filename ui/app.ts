@@ -1,6 +1,7 @@
 import type { ApiState, Screen, Field, Behavior, FieldType, SpecStatus } from '../src/types.js';
+import { isReviewOverdue, matchesReviewDate, todayLocalDate } from '../src/review.js';
 type Child = Node | string | number | false | null | undefined | Child[];
-interface InputOptions { rows?: number; choices?: FieldType[]; check?: boolean; placeholder?: string; required?: boolean; max?: number; pattern?: string }
+interface InputOptions { rows?: number; choices?: FieldType[]; check?: boolean; date?: boolean; placeholder?: string; required?: boolean; max?: number; pattern?: string }
 function by<T extends HTMLElement = HTMLElement>(id: string): T {
  const node = document.getElementById(id);
  if (!node) throw new Error('要素が見つかりません: ' + id);
@@ -12,7 +13,7 @@ const statusLabels: Record<SpecStatus,string> = {draft:'下書き',review:'レ�
 const typeLabels: Record<FieldType, string> = {text:'文字',number:'数値',select:'選択式',boolean:'はい／いいえ',date:'日付',other:'その他'};
 const copy = <T,>(x: T): T => structuredClone(x);
 let state: ApiState | undefined, selected: string | undefined, editing=false, draft: Screen | null = null, saving=false;
-const list=by('screens'), editor=by('editor'), query=by<HTMLInputElement>('query'), statusFilter=by<HTMLSelectElement>('status-filter'), notice=by('status');
+const list=by('screens'), editor=by('editor'), query=by<HTMLInputElement>('query'), statusFilter=by<HTMLSelectElement>('status-filter'), reviewFilter=by<HTMLSelectElement>('review-filter'), notice=by('status');
 function el<K extends keyof HTMLElementTagNameMap>(tag: K, attrs: Record<string, string | number | undefined> = {}, ...children: Child[]): HTMLElementTagNameMap[K]{
  const node=document.createElement(tag);
  for (const [key,value] of Object.entries(attrs)) { if(value!==undefined && value!==null) node.setAttribute(key,String(value)); }
@@ -32,9 +33,11 @@ function item(label: string,value: string){const w=el('div');w.append(el('dt',{}
 function card(title: string,content: Child,cls=''){return el('section',{class:'card '+cls},el('h2',{},title),content);}
 function renderList(){
  if(!state)return;
+ const today=todayLocalDate();
  const terms=query.value.trim().toLocaleLowerCase().split(/\s+/).filter(Boolean);
  const rows=state.data.screens.filter(s=>{
   if(statusFilter.value!=='all'&&s.status!==statusFilter.value)return false;
+  if(!matchesReviewDate(s.reviewDueAt,reviewFilter.value as 'all'|'overdue'|'scheduled'|'unscheduled',today))return false;
   const searchable=[s.title,s.id,s.category,s.description,...s.fields.map(f=>f.label),...s.behaviors.map(b=>b.title)].join(' ').toLocaleLowerCase();
   return terms.every(t=>searchable.includes(t));
  });
@@ -42,14 +45,14 @@ function renderList(){
  list.replaceChildren();
  for(const s of rows){
   const b=el('button',{type:'button',class:'tile','aria-current':s.id===selected?'true':undefined},
-   el('strong',{},s.title), el('span',{class:'state-pill'},statusLabels[s.status]), el('span',{},(s.category||'未分類')+' · '+s.fields.length+'項目 / '+s.behaviors.length+'動作'));
+   el('strong',{},s.title), el('span',{class:'state-pill'},statusLabels[s.status]), isReviewOverdue(s.reviewDueAt,today)&&el('span',{class:'state-pill overdue'},'再確認期限超過'), el('span',{},(s.category||'未分類')+' · '+s.fields.length+'項目 / '+s.behaviors.length+'動作'));
   b.addEventListener('click',()=>{if(saving||s.id===selected)return;if(!leaveEdit())return;selected=s.id;render();focusTitle();});
   list.append(el('li',{},b));
  }
  if(!rows.length)list.append(el('li',{class:'quiet'},'該当する画面がありません。'));
 }
 function leaveEdit(){if(editing&&!confirm('保存していない編集中の内容を破棄しますか？'))return false;editing=false;draft=null;return true;}
-function begin(s: Screen | null){if(saving||!leaveEdit())return;draft=s?copy(s):{id:'',title:'',category:'',description:'',status:'draft',image:null,fields:[],behaviors:[]};editing=true;editingOrigin=s?.id??null;status();render();focusTitle();}
+function begin(s: Screen | null){if(saving||!leaveEdit())return;draft=s?copy(s):{id:'',title:'',category:'',description:'',status:'draft',reviewedAt:null,reviewDueAt:null,image:null,fields:[],behaviors:[]};editing=true;editingOrigin=s?.id??null;status();render();focusTitle();}
 function show(s: Screen){
  const preview=el('div',{class:'preview'});
  if(s.image){
@@ -60,11 +63,13 @@ function show(s: Screen){
  const images=card('参考画像',[preview,s.image&&el('p',{class:'quiet asset-text'},s.image.path)]);
  const defs=card('項目定義',s.fields.length?s.fields.map(f=>el('div',{class:'field'},el('h3',{},f.label+' · '+typeLabels[f.type]+(f.required?' ／ 必須':'')),el('dl',{},item('ID',f.id),item('入力・表示ルール',f.rules)))):el('p',{class:'quiet'},'項目未定義'));
  const behaviors=card('守るべき動き',s.behaviors.length?s.behaviors.map(b=>el('div',{class:'rule'},el('h3',{},b.title),el('dl',{},item('前提',b.given),item('操作・条件',b.when),item('期待する結果',b.then)))):el('p',{class:'quiet'},'動きは未定義'));
+ const review=card('仕様の確認日',[el('dl',{},item('最終確認日',s.reviewedAt??'未記録'),item('次回の再確認期限',s.reviewDueAt??'未設定')),
+  isReviewOverdue(s.reviewDueAt,todayLocalDate())&&el('p',{class:'overdue-note'},'再確認期限を過ぎています。仕様が現状と一致するか確認してください。')]);
  const info=el('p',{class:'quiet'},'ここでは仕様を管理します。テスト実行結果はまだ連携していません。');
- editor.replaceChildren(head(s.title,statusLabels[s.status]+' / '+(s.category||'未分類')+' / '+s.id,[action('編集','primary',()=>begin(s))],s.description),el('div',{class:'grid'},images,el('div',{class:'stack'},defs,behaviors)),info);
+ editor.replaceChildren(head(s.title,statusLabels[s.status]+' / '+(s.category||'未分類')+' / '+s.id,[action('編集','primary',()=>begin(s))],s.description),el('div',{class:'grid'},images,el('div',{class:'stack'},defs,behaviors,review)),info);
 }
 function input<T extends object, K extends keyof T>(label: string, obj: T, key: K, options: InputOptions = {}){
- const ctrl = options.rows ? el('textarea', {rows: options.rows}) : options.choices ? el('select') : el('input', {type: options.check ? 'checkbox' : 'text', placeholder: options.placeholder});
+ const ctrl = options.rows ? el('textarea', {rows: options.rows}) : options.choices ? el('select') : el('input', {type: options.date?'date':options.check ? 'checkbox' : 'text', placeholder: options.placeholder});
  if(options.choices) for(const k of options.choices) ctrl.append(el('option',{value:k},typeLabels[k]));
  if(ctrl instanceof HTMLInputElement && options.check) ctrl.checked=Boolean(obj[key]); else ctrl.value=String(obj[key]??'');
  if(options.required) ctrl.required=true;
@@ -89,7 +94,7 @@ function edit(){
  screenStatus.value=draft.status;
  screenStatus.addEventListener('change',()=>{if(draft)draft.status=screenStatus.value as SpecStatus;});
  const statusControl=el('label',{},'仕様の状態',screenStatus);
- const base=card('基本情報',[el('div',{class:'two'},idLabel,input('画面名',draft,'title',{required:true,max:120})),el('div',{class:'two'},input('カテゴリ',draft,'category',{max:80}),statusControl),input('画面の説明',draft,'description',{rows:3,max:3000})],'wide');
+ const base=card('基本情報',[el('div',{class:'two'},idLabel,input('画面名',draft,'title',{required:true,max:120})),el('div',{class:'two'},input('カテゴリ',draft,'category',{max:80}),statusControl),input('画面の説明',draft,'description',{rows:3,max:3000}),el('div',{class:'two'},input('最終確認日',draft,'reviewedAt',{date:true}),input('次回の再確認期限',draft,'reviewDueAt',{date:true}))],'wide');
  const img=card('参考画像',[input('画像の相対パス（任意）',image,'path',{placeholder:'assets/refund.png',max:260}),input('画像の説明（代替テキスト）',image,'alt',{max:240}),el('p',{class:'quiet'},'screen-specs/assets/ に先に画像を置いてください。PNG・JPEG・WebP・GIF対応。')],'wide');
  const groups=<K extends 'fields' | 'behaviors'>(kind: K, noun: string, make: () => Screen[K][number], renderRow: (row: Screen[K][number]) => Child)=>card(noun,[
   ...currentDraft[kind].map((row,index)=>el('fieldset',{'data-kind':kind},el('legend',{},noun+' '+(index+1)),renderRow(row),action('この行を削除','secondary danger',()=>{currentDraft[kind].splice(index,1);edit();}))),
@@ -133,6 +138,7 @@ function render(){
 }
 query.addEventListener('input',renderList);
 statusFilter.addEventListener('change',renderList);
+reviewFilter.addEventListener('change',renderList);
 by('add-screen').addEventListener('click',()=>begin(null));
 (async()=>{try{
  const r=await fetch('/api/specs');const data=await r.json();
