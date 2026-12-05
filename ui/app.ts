@@ -49,7 +49,7 @@ function renderList(){
  if(!rows.length)list.append(el('li',{class:'quiet'},'該当する画面がありません。'));
 }
 function leaveEdit(){if(editing&&!confirm('保存していない編集中の内容を破棄しますか？'))return false;editing=false;draft=null;return true;}
-function begin(s: Screen | null){if(saving||!leaveEdit())return;draft=s?copy(s):{id:'',title:'',category:'',description:'',status:'draft',image:null,fields:[],behaviors:[]};editing=true;editingOrigin=s?.id??null;status();render();focusTitle();}
+function begin(s: Screen | null){if(saving||!leaveEdit())return;draft=s?copy(s):{id:'',title:'',category:'',description:'',owner:'',status:'draft',image:null,fields:[],behaviors:[]};editing=true;editingOrigin=s?.id??null;status();render();focusTitle();}
 function show(s: Screen){
  const preview=el('div',{class:'preview'});
  if(s.image){
@@ -60,8 +60,9 @@ function show(s: Screen){
  const images=card('参考画像',[preview,s.image&&el('p',{class:'quiet asset-text'},s.image.path)]);
  const defs=card('項目定義',s.fields.length?s.fields.map(f=>el('div',{class:'field'},el('h3',{},f.label+' · '+typeLabels[f.type]+(f.required?' ／ 必須':'')),el('dl',{},item('ID',f.id),item('入力・表示ルール',f.rules)))):el('p',{class:'quiet'},'項目未定義'));
  const behaviors=card('守るべき動き',s.behaviors.length?s.behaviors.map(b=>el('div',{class:'rule'},el('h3',{},b.title),el('dl',{},item('前提',b.given),item('操作・条件',b.when),item('期待する結果',b.then)))):el('p',{class:'quiet'},'動きは未定義'));
+ const owner=card('仕様の担当',item('担当者',s.owner));
  const info=el('p',{class:'quiet'},'ここでは仕様を管理します。テスト実行結果はまだ連携していません。');
- editor.replaceChildren(head(s.title,statusLabels[s.status]+' / '+(s.category||'未分類')+' / '+s.id,[action('編集','primary',()=>begin(s))],s.description),el('div',{class:'grid'},images,el('div',{class:'stack'},defs,behaviors)),info);
+ editor.replaceChildren(head(s.title,statusLabels[s.status]+' / '+(s.category||'未分類')+' / '+s.id,[action('編集','primary',()=>begin(s))],s.description),el('div',{class:'grid'},images,el('div',{class:'stack'},owner,defs,behaviors)),info);
 }
 function input<T extends object, K extends keyof T>(label: string, obj: T, key: K, options: InputOptions = {}){
  const ctrl = options.rows ? el('textarea', {rows: options.rows}) : options.choices ? el('select') : el('input', {type: options.check ? 'checkbox' : 'text', placeholder: options.placeholder});
@@ -89,7 +90,7 @@ function edit(){
  screenStatus.value=draft.status;
  screenStatus.addEventListener('change',()=>{if(draft)draft.status=screenStatus.value as SpecStatus;});
  const statusControl=el('label',{},'仕様の状態',screenStatus);
- const base=card('基本情報',[el('div',{class:'two'},idLabel,input('画面名',draft,'title',{required:true,max:120})),el('div',{class:'two'},input('カテゴリ',draft,'category',{max:80}),statusControl),input('画面の説明',draft,'description',{rows:3,max:3000})],'wide');
+ const base=card('基本情報',[el('div',{class:'two'},idLabel,input('画面名',draft,'title',{required:true,max:120})),el('div',{class:'two'},input('カテゴリ',draft,'category',{max:80}),statusControl),input('担当者（任意）',draft,'owner',{max:120,placeholder:'名前またはチーム'}),input('画面の説明',draft,'description',{rows:3,max:3000})],'wide');
  const img=card('参考画像',[input('画像の相対パス（任意）',image,'path',{placeholder:'assets/refund.png',max:260}),input('画像の説明（代替テキスト）',image,'alt',{max:240}),el('p',{class:'quiet'},'screen-specs/assets/ に先に画像を置いてください。PNG・JPEG・WebP・GIF対応。')],'wide');
  const groups=<K extends 'fields' | 'behaviors'>(kind: K, noun: string, make: () => Screen[K][number], renderRow: (row: Screen[K][number]) => Child)=>card(noun,[
   ...currentDraft[kind].map((row,index)=>el('fieldset',{'data-kind':kind},el('legend',{},noun+' '+(index+1)),renderRow(row),action('この行を削除','secondary danger',()=>{currentDraft[kind].splice(index,1);edit();}))),
