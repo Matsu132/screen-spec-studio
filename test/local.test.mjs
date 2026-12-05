@@ -21,6 +21,10 @@ test('init is explicit, demo exported as structured JSON, existing files kept',a
  const data=JSON.parse(before);
  assert.equal(data.screens[0].image.path,'assets/refund.png');
  assert.equal(data.screens[1].fields.length,0);
+ const markdown=cmd(dir,'export','--format','markdown');
+ assert.match(markdown,/^# 画面仕様書/m);
+ assert.match(markdown,/\| 金額 \| number \| はい \| 1円以上の整数を入力する。 \|/);
+ assert.match(markdown,/assets\/refund\.png/);
  assert.throws(()=>cmd(dir,'init'), /すでにあります/);
  assert.equal(cmd(dir,'export'),before);
 });

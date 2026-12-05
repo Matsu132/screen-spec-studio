@@ -16,7 +16,7 @@ npx --no-install screen-specs dev
 - **画面一覧**：画面名、カテゴリ、項目名、動きの見出しから検索できます。
 - **表示・編集**：新規作成または既存画面の編集で、項目名・種類・必須・入力ルールと、動きの前提・操作・期待結果を登録します。新規IDは英小文字から始めて英数字・ハイフンで指定します。既存画面のIDは変えられません。
 - **参考画像**：PNG / JPEG / WebP / GIF を `screen-specs/assets/` に配置し、例として `assets/refund.png` を指定します。画像のみの画面も登録できます。SVG、外部URL、OCR、自動ルール生成は初版の対象外です。
-- **AIへの共有**：UIの「JSONを出力」または `npx --no-install screen-specs export` を使います。AIに書き換えさせる前の確認対象は `screen-specs/specs.json`。画像と構造化仕様は別々に扱い、未登録の仕様を画像から確定しません。
+- **AIへの共有**：UIの「JSONを出力」または `npx --no-install screen-specs export` を使います。Markdownは `npx --no-install screen-specs export --format markdown` で出力できます。AIに書き換えさせる前の確認対象は `screen-specs/specs.json`。画像と構造化仕様は別々に扱い、未登録の仕様を画像から確定しません。
 
 正本は `screen-specs/specs.json` の1ファイルです。必要な画像と一緒にGitで履歴を管理できます。変更前に画面を読み込んでいない場合や、他で保存済みの変更がある場合は上書きしません。既存の `screen-specs/` がある場所で `init` は上書きせず停止します。
 
