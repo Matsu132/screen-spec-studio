@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { execFileSync } from 'node:child_process';
-import {mkdtemp,rm} from 'node:fs/promises';
+import {mkdtemp,rm,readFile} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {fileURLToPath} from 'node:url';
@@ -61,4 +61,23 @@ test('local HTTP loads UI and PNG; writes match export and older drafts are reje
  assert.match(exported.headers.get('content-disposition'),/attachment/);
  assert.deepEqual(await exported.json(),normalized);
  assert.deepEqual(JSON.parse(cmd(dir,'export')),normalized);
+});
+test('reference images can be uploaded locally with the editor token and size/type checks',async t=>{
+ const dir=await project(t,true);
+ const {server,origin}=await start(dir,{port:0});
+ t.after(()=>new Promise(ok=>server.close(ok)));
+ const state=await (await fetch(origin+'/api/specs')).json();
+ const png=await readFile(join(dir,'screen-specs/assets/refund.png'));
+ const unauthorized=await fetch(origin+'/api/image',{method:'POST',headers:{Origin:origin,'Content-Type':'image/png'},body:png});
+ assert.equal(unauthorized.status,403);
+ const wrongType=await fetch(origin+'/api/image',{method:'POST',headers:{Origin:origin,'X-Screen-Specs-Token':state.token,'Content-Type':'image/gif'},body:png});
+ assert.equal(wrongType.status,400);
+ const uploaded=await fetch(origin+'/api/image',{method:'POST',headers:{Origin:origin,'X-Screen-Specs-Token':state.token,'Content-Type':'image/png'},body:png});
+ assert.equal(uploaded.status,201);
+ const asset=await uploaded.json();
+ assert.match(asset.path,/^assets\/upload-[0-9a-f-]+\.png$/);
+ assert.equal(asset.size,png.length);
+ const retrieved=await fetch(origin+'/api/image?'+new URLSearchParams({path:asset.path}));
+ assert.equal(retrieved.headers.get('content-type'),'image/png');
+ assert.deepEqual([...new Uint8Array(await retrieved.arrayBuffer())],[...png]);
 });
