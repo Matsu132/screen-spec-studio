@@ -7,7 +7,7 @@
 </head>
 <body>
 <a class="skip" href="#detail">画面詳細へ</a>
-<header class="bar"><div class="brand"><span class="mark" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="3" y="3" width="18" height="18" rx="3"/><path d="M3 9h18M9 9v12"/></svg></span><div><strong>Screen Specs</strong><small>画面設計書を一か所に</small></div></div><div class="top-actions"><span class="tag">ローカル</span><a class="button secondary" href="/api/export">JSONを出力</a></div></header>
+<header class="bar"><div class="brand"><span class="mark" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="3" y="3" width="18" height="18" rx="3"/><path d="M3 9h18M9 9v12"/></svg></span><div><strong>Screen Specs</strong><small>画面設計書を一か所に</small></div></div><div class="top-actions"><span class="tag">ローカル</span><button id="compare-specs" class="button secondary" type="button">JSONと比較</button><input id="compare-file" type="file" accept="application/json,.json" hidden><a class="button secondary" href="/api/export">JSONを出力</a></div></header>
 <div class="shell"><aside class="rail" aria-labelledby="list-title"><div class="rail-head"><h2 id="list-title">画面一覧</h2><button id="add-screen" class="button primary" type="button">＋ 新規作成</button></div>
 <label for="query">画面を検索</label><input id="query" type="search" placeholder="画面名、機能、項目で検索">
 <p id="count" class="quiet" role="status"></p><nav aria-label="画面一覧"><ul id="screens"></ul></nav></aside>
