@@ -18,6 +18,21 @@ npx --no-install screen-specs dev
 - **参考画像**：PNG / JPEG / WebP / GIF を `screen-specs/assets/` に配置し、例として `assets/refund.png` を指定します。画像のみの画面も登録できます。SVG、外部URL、OCR、自動ルール生成は初版の対象外です。
 - **AIへの共有**：UIの「JSONを出力」または `npx --no-install screen-specs export` を使います。AIに書き換えさせる前の確認対象は `screen-specs/specs.json`。画像と構造化仕様は別々に扱い、未登録の仕様を画像から確定しません。
 
+### エディターでの入力補完
+
+仕様形式のJSON Schemaは `schemas/screen-specs.schema.json` にあります。tgzを導入したプロジェクトでは、`.vscode/settings.json` に次の設定を追加すると、VS Codeで `screen-specs/specs.json` の補完と基本的な形式検証を使えます。画面・項目・動きのID重複や、文字数の前後空白処理など、アプリ独自の検証は `screen-specs dev` の保存時にも確認してください。
+
+```json
+{
+  "json.schemas": [
+    {
+      "fileMatch": ["screen-specs/specs.json"],
+      "url": "./node_modules/@screen-specs/local/schemas/screen-specs.schema.json"
+    }
+  ]
+}
+```
+
 正本は `screen-specs/specs.json` の1ファイルです。必要な画像と一緒にGitで履歴を管理できます。変更前に画面を読み込んでいない場合や、他で保存済みの変更がある場合は上書きしません。既存の `screen-specs/` がある場所で `init` は上書きせず停止します。
 
 ## スコープ

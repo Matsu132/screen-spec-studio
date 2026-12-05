@@ -14,7 +14,8 @@
   "files": [
     "dist",
     "README.md",
-    "skills"
+    "skills",
+    "schemas"
   ],
   "scripts": {
     "build": "tsc && node -e \"const {copyFileSync,cpSync}=require('node:fs'); for(const f of ['index.html','style.css']) copyFileSync('ui/'+f,'dist/ui/'+f); cpSync('templates','dist/templates',{recursive:true})\"",
