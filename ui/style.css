@@ -30,3 +30,6 @@ input[type=checkbox]{accent-color:var(--brand);width:1.25rem;height:1.25rem}.che
 a:focus-visible,button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:3px solid var(--ring);outline-offset:3px}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{transition:none!important;scroll-behavior:auto!important}}
 @media(max-width:640px){.shell{padding-top:1rem}.rail,.card{padding:1rem}.bar{gap:.5rem}.brand{min-width:0}.brand strong{font-size:1rem}.top-actions{flex-shrink:0}.two{gap:0}.rail nav{max-height:14rem}}
+.spec-link{display:inline-flex;align-items:center;min-height:44px;padding:0 .5rem;border-radius:.45rem;color:var(--brand);font-size:.85rem;font-weight:650;text-decoration:underline;text-underline-offset:.18em}
+.spec-link:hover{background:var(--light)}
+.field:target,.rule:target{border-radius:.5rem;outline:2px solid var(--brand);outline-offset:4px}

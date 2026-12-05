@@ -23,6 +23,30 @@ function action(title: string, cls: string, fn: () => void){
 }
 function status(text='', error=false){notice.textContent=text; notice.classList.toggle('error',error);}
 function focusTitle(){editor.querySelector('h1')?.focus();}
+function screenUrl(screenId: string, target?: string){
+ const url=new URL(window.location.href);
+ url.searchParams.set('screen',screenId);
+ url.hash=target??'';
+ return url;
+}
+function shareLink(screenId: string, target?: string){
+ return el('a',{class:'spec-link',href:screenUrl(screenId,target).toString()},'リンク');
+}
+function syncLocation(screenId: string, target?: string){
+ history.pushState(null,'',screenUrl(screenId,target));
+}
+function navigateFromLocation(){
+ if(!state || editing || saving)return;
+ const url=new URL(window.location.href);
+ const requested=url.searchParams.get('screen');
+ const screen=state.data.screens.find(item=>item.id===requested);
+ if(!screen)return;
+ selected=screen.id;
+ render();
+ const target=url.hash ? document.getElementById(url.hash.slice(1)) : null;
+ if(target){target.scrollIntoView();target.focus();}
+ else focusTitle();
+}
 function head(title: string, label: string, actions: Child[], description?: string){
  return el('div',{class:'detail-head'},el('div',{},el('p',{class:'eyebrow'},label),el('h1',{tabindex:'-1'},title),description&&el('p',{class:'lead'},description)),el('div',{class:'row-actions'},actions));
 }
@@ -40,7 +64,7 @@ function renderList(){
  for(const s of rows){
   const b=el('button',{type:'button',class:'tile','aria-current':s.id===selected?'true':undefined},
    el('strong',{},s.title), el('span',{},(s.category||'未分類')+' · '+s.fields.length+'項目 / '+s.behaviors.length+'動作'));
-  b.addEventListener('click',()=>{if(saving||s.id===selected)return;if(!leaveEdit())return;selected=s.id;render();focusTitle();});
+  b.addEventListener('click',()=>{if(saving||s.id===selected)return;if(!leaveEdit())return;selected=s.id;syncLocation(s.id);render();focusTitle();});
   list.append(el('li',{},b));
  }
  if(!rows.length)list.append(el('li',{class:'quiet'},'該当する画面がありません。'));
@@ -55,10 +79,10 @@ function show(s: Screen){
   preview.append(img);
  } else preview.append(el('p',{class:'quiet'},'画像未登録'));
  const images=card('参考画像',[preview,s.image&&el('p',{class:'quiet asset-text'},s.image.path)]);
- const defs=card('項目定義',s.fields.length?s.fields.map(f=>el('div',{class:'field'},el('h3',{},f.label+' · '+typeLabels[f.type]+(f.required?' ／ 必須':'')),el('dl',{},item('ID',f.id),item('入力・表示ルール',f.rules)))):el('p',{class:'quiet'},'項目未定義'));
- const behaviors=card('守るべき動き',s.behaviors.length?s.behaviors.map(b=>el('div',{class:'rule'},el('h3',{},b.title),el('dl',{},item('前提',b.given),item('操作・条件',b.when),item('期待する結果',b.then)))):el('p',{class:'quiet'},'動きは未定義'));
+ const defs=card('項目定義',s.fields.length?s.fields.map(f=>el('div',{class:'field',id:'field-'+f.id,tabindex:'-1'},el('h3',{},f.label+' · '+typeLabels[f.type]+(f.required?' ／ 必須':''),shareLink(s.id,'field-'+f.id)),el('dl',{},item('ID',f.id),item('入力・表示ルール',f.rules)))):el('p',{class:'quiet'},'項目未定義'));
+ const behaviors=card('守るべき動き',s.behaviors.length?s.behaviors.map(b=>el('div',{class:'rule',id:'behavior-'+b.id,tabindex:'-1'},el('h3',{},b.title,shareLink(s.id,'behavior-'+b.id)),el('dl',{},item('前提',b.given),item('操作・条件',b.when),item('期待する結果',b.then)))):el('p',{class:'quiet'},'動きは未定義'));
  const info=el('p',{class:'quiet'},'ここでは仕様を管理します。テスト実行結果はまだ連携していません。');
- editor.replaceChildren(head(s.title,(s.category||'未分類')+' / '+s.id,[action('編集','primary',()=>begin(s))],s.description),el('div',{class:'grid'},images,el('div',{class:'stack'},defs,behaviors)),info);
+ editor.replaceChildren(head(s.title,(s.category||'未分類')+' / '+s.id,[shareLink(s.id),action('編集','primary',()=>begin(s))],s.description),el('div',{class:'grid'},images,el('div',{class:'stack'},defs,behaviors)),info);
 }
 function input<T extends object, K extends keyof T>(label: string, obj: T, key: K, options: InputOptions = {}){
  const ctrl = options.rows ? el('textarea', {rows: options.rows}) : options.choices ? el('select') : el('input', {type: options.check ? 'checkbox' : 'text', placeholder: options.placeholder});
@@ -128,7 +152,10 @@ by('add-screen').addEventListener('click',()=>begin(null));
 (async()=>{try{
  const r=await fetch('/api/specs');const data=await r.json();
  if(!r.ok)throw Error(data.error||'仕様書を読み込めません。');
- state=data;selected=data.data.screens[0]?.id;editor.setAttribute('aria-busy','false');render();
+ state=data;const requested=new URL(window.location.href).searchParams.get('screen');selected=data.data.screens.find((screen: Screen)=>screen.id===requested)?.id??data.data.screens[0]?.id;editor.setAttribute('aria-busy','false');render();navigateFromLocation();if(selected&&!new URL(window.location.href).searchParams.has('screen'))history.replaceState(null,'',screenUrl(selected));
 }catch(err){editor.setAttribute('aria-busy','false');editor.replaceChildren();status(err instanceof Error ? err.message : '処理に失敗しました。',true);}})();
 
 window.addEventListener('beforeunload', event => { if (editing) event.preventDefault(); });
+
+window.addEventListener('popstate',navigateFromLocation);
+window.addEventListener('hashchange',navigateFromLocation);
