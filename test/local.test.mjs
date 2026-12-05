@@ -6,6 +6,7 @@ import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {start} from '../dist/src/server.js';
+import {filterScreens,screenCategories} from '../dist/src/filter.js';
 
 const cli=fileURLToPath(new URL('../dist/src/cli.js',import.meta.url));
 const cmd=(cwd,...args)=>execFileSync(process.execPath,[cli,...args],{cwd,encoding:'utf8',stdio:['ignore','pipe','pipe']});
@@ -70,4 +71,13 @@ test('status schema enumerates the supported workflow states',async()=>{
  const schema=JSON.parse(await readFile(new URL('../schemas/screen-specs.schema.json',import.meta.url),'utf8'));
  assert.ok(schema.$defs.screen.required.includes('status'));
  assert.deepEqual(schema.$defs.screen.properties.status.enum,['draft','review','confirmed']);
+});
+test('category and status filters combine with existing text search',async t=>{
+ const dir=await project(t,true);
+ const specs=JSON.parse(cmd(dir,'export'));
+ specs.screens[1].status='confirmed';
+ assert.deepEqual(screenCategories(specs.screens),['返金']);
+ assert.deepEqual(filterScreens(specs.screens,'一覧','返金','confirmed').map(s=>s.id),['refund-list']);
+ assert.deepEqual(filterScreens(specs.screens,'一覧','all','draft'),[]);
+ assert.deepEqual(filterScreens(specs.screens,'一覧','unknown','all'),[]);
 });
