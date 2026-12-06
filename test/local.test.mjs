@@ -71,10 +71,18 @@ test('local HTTP loads UI and PNG; writes match export and older drafts are reje
  assert.deepEqual(await exported.json(),normalized);
  assert.deepEqual(JSON.parse(cmd(dir,'export')),normalized);
 });
-test('status schema enumerates the supported workflow states',async()=>{
+test('owner and status remain optional in the schema for legacy documents',async()=>{
  const schema=JSON.parse(await readFile(new URL('../schemas/screen-specs.schema.json',import.meta.url),'utf8'));
- assert.ok(schema.$defs.screen.required.includes('status'));
+ assert.equal(schema.$defs.screen.required.includes('status'),false);
  assert.deepEqual(schema.$defs.screen.properties.status.enum,['draft','review','confirmed']);
- assert.ok(schema.$defs.screen.required.includes('owner'));
+ assert.equal(schema.$defs.screen.required.includes('owner'),false);
  assert.equal(schema.$defs.screen.properties.owner.maxLength,120);
+});
+test('JSON Schema rejects repeated slashes in image paths',async()=>{
+ const schema=JSON.parse(await readFile(new URL('../schemas/screen-specs.schema.json',import.meta.url),'utf8'));
+ const pattern=new RegExp(schema.$defs.image.properties.path.pattern);
+ assert.equal(pattern.test('assets/ref.png'),true);
+ assert.equal(pattern.test('assets/images/ref.png'),true);
+ assert.equal(pattern.test('assets//ref.png'),false);
+ assert.equal(pattern.test('assets/images//ref.png'),false);
 });
