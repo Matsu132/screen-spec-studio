@@ -1,6 +1,6 @@
-import type { ApiState, Screen, Field, Behavior, FieldType, SpecStatus, OpenQuestion, QuestionTargetType } from '../src/types.js';
+import type { ApiState, Screen, Field, Behavior, FieldType, SpecStatus, OpenQuestion, QuestionTargetType, DecisionRecord } from '../src/types.js';
 type Child = Node | string | number | false | null | undefined | Child[];
-interface InputOptions { rows?: number; choices?: FieldType[]; check?: boolean; placeholder?: string; required?: boolean; max?: number; pattern?: string; questionTarget?: 'field'|'behavior' }
+interface InputOptions { rows?: number; choices?: FieldType[]; check?: boolean; date?: boolean; placeholder?: string; required?: boolean; max?: number; pattern?: string; questionTarget?: 'field'|'behavior' }
 function by<T extends HTMLElement = HTMLElement>(id: string): T {
  const node = document.getElementById(id);
  if (!node) throw new Error('要素が見つかりません: ' + id);
@@ -64,8 +64,8 @@ function show(s: Screen){
   preview.append(img);
  } else preview.append(el('p',{class:'quiet'},'画像未登録'));
  const images=card('参考画像',[preview,s.image&&el('p',{class:'quiet asset-text'},s.image.path)]);
- const defs=card('項目定義',s.fields.length?s.fields.map(f=>el('div',{class:'field'},el('h3',{},f.label+' · '+typeLabels[f.type]+(f.required?' ／ 必須':'')),el('dl',{},item('ID',f.id),item('入力・表示ルール',f.rules)))):el('p',{class:'quiet'},'項目未定義'));
- const behaviors=card('守るべき動き',s.behaviors.length?s.behaviors.map(b=>el('div',{class:'rule'},el('h3',{},b.title),el('dl',{},item('前提',b.given),item('操作・条件',b.when),item('期待する結果',b.then)))):el('p',{class:'quiet'},'動きは未定義'));
+ const defs=card('項目定義',s.fields.length?s.fields.map(f=>el('div',{class:'field'},el('h3',{},f.label+' · '+typeLabels[f.type]+(f.required?' ／ 必須':'')),el('dl',{},item('ID',f.id),item('入力・表示ルール',f.rules)),decisionSummary(f.decision))):el('p',{class:'quiet'},'項目未定義'));
+ const behaviors=card('守るべき動き',s.behaviors.length?s.behaviors.map(b=>el('div',{class:'rule'},el('h3',{},b.title),el('dl',{},item('前提',b.given),item('操作・条件',b.when),item('期待する結果',b.then)),decisionSummary(b.decision))):el('p',{class:'quiet'},'動きは未定義'));
  const questions=card('確認事項',s.questions.length?s.questions.map(q=>{
   const target=q.targetType==='screen'?'画面全体':q.targetType==='field'?s.fields.find(f=>f.id===q.targetId)?.label??q.targetId:s.behaviors.find(b=>b.id===q.targetId)?.title??q.targetId;
   return el('div',{class:'question',id:'question-'+q.id},el('h3',{},q.question),el('p',{class:'quiet'},questionTargetLabels[q.targetType]+' · '+target+' · '+(q.answer===null?'未回答':'回答済み')),
@@ -75,8 +75,14 @@ function show(s: Screen){
  const info=el('p',{class:'quiet'},'ここでは仕様を管理します。テスト実行結果はまだ連携していません。');
  editor.replaceChildren(head(s.title,statusLabels[s.status]+' / '+(s.category||'未分類')+' / '+s.id,[action('編集','primary',()=>begin(s))],s.description),el('div',{class:'grid'},images,el('div',{class:'stack'},defs,behaviors,questions)),info);
 }
+function decisionSummary(decision: DecisionRecord | null): Child {
+ if(!decision)return null;
+ return el('div',{class:'decision-summary'},el('h3',{},'意思決定'),el('dl',{},item('決定日',decision.decidedAt),item('採用理由',decision.rationale)),
+  decision.rejectedOptions.length?el('p',{},'却下案: '+decision.rejectedOptions.join(' / ')):null,
+  decision.references.length?el('ul',{class:'decision-links'},decision.references.map(reference=>el('li',{},el('a',{href:reference,rel:'noreferrer'},reference)))):null);
+}
 function input<T extends object, K extends keyof T>(label: string, obj: T, key: K, options: InputOptions = {}){
- const ctrl = options.rows ? el('textarea', {rows: options.rows}) : options.choices ? el('select') : el('input', {type: options.check ? 'checkbox' : 'text', placeholder: options.placeholder});
+ const ctrl = options.rows ? el('textarea', {rows: options.rows}) : options.choices ? el('select') : el('input', {type: options.check ? 'checkbox' : options.date ? 'date' : 'text', placeholder: options.placeholder});
  if(options.choices) for(const k of options.choices) ctrl.append(el('option',{value:k},typeLabels[k]));
  if(ctrl instanceof HTMLInputElement && options.check) ctrl.checked=Boolean(obj[key]); else ctrl.value=String(obj[key]??'');
  if(options.required) ctrl.required=true;
@@ -116,6 +122,27 @@ function edit(){
   }))),
   action('＋ '+noun+'を追加','secondary',()=>{(currentDraft[kind] as (Field | Behavior)[]).push(make());edit();const rows=editor.querySelectorAll('fieldset[data-kind='+kind+']');rows[rows.length-1]?.querySelector('input')?.focus();})
  ],'wide');
+ const decisionEditor=(record: Field|Behavior)=>{
+  const enabled=el('input',{type:'checkbox'}) as HTMLInputElement;
+  enabled.checked=record.decision!==null;
+  const panel=el('div',{class:'decision-fields'});
+  const fill=()=>{
+   panel.replaceChildren();
+   if(!record.decision){panel.hidden=true;return;}
+   const decision=record.decision;
+   const rejected=el('textarea',{rows:2,placeholder:'1行に1案ずつ入力'}) as HTMLTextAreaElement;
+   rejected.value=decision.rejectedOptions.join('\n');
+   rejected.addEventListener('input',()=>{decision.rejectedOptions=rejected.value.split(/\r?\n/).map(value=>value.trim()).filter(Boolean);});
+   const references=el('textarea',{rows:2,placeholder:'1行に1つずつURLを入力'}) as HTMLTextAreaElement;
+   references.value=decision.references.join('\n');
+   references.addEventListener('input',()=>{decision.references=references.value.split(/\r?\n/).map(value=>value.trim()).filter(Boolean);});
+   panel.append(input('決定日',decision,'decidedAt',{date:true,required:true}),input('採用理由',decision,'rationale',{rows:2,required:true,max:2000}),el('label',{},'却下案（任意）',rejected),el('label',{},'根拠リンク（任意・http/https）',references));
+   panel.hidden=false;
+  };
+  enabled.addEventListener('change',()=>{record.decision=enabled.checked?{decidedAt:'',rationale:'',rejectedOptions:[],references:[]}:null;fill();});
+  fill();
+  return el('div',{class:'decision-editor'},el('label',{class:'check'},enabled,'採用理由と意思決定を記録'),panel);
+ };
  const questionRows=currentDraft.questions.map((question,index)=>{
   const targetType=el('select') as HTMLSelectElement;
   for(const value of questionTargets)targetType.append(el('option',{value},questionTargetLabels[value]));
@@ -154,12 +181,12 @@ function edit(){
  ],'wide');
  form.append(
   base,img,
-  groups('fields','項目',()=>({id:'',label:'',type:'text',required:false,rules:''}), f=>[
+  groups('fields','項目',()=>({id:'',label:'',type:'text',required:false,rules:'',decision:null}), f=>[
    el('div',{class:'two'},input('項目ID',f,'id',{...slug,questionTarget:'field'}),input('項目名',f,'label',{required:true,max:100})),
-   el('div',{class:'two'},input('種類',f,'type',{choices:fields}),input('必須',f,'required',{check:true})),input('入力・表示ルール',f,'rules',{rows:2,max:2000})]),
-  groups('behaviors','動き',()=>({id:'',title:'',given:'',when:'',then:''}),b=>[
+   el('div',{class:'two'},input('種類',f,'type',{choices:fields}),input('必須',f,'required',{check:true})),input('入力・表示ルール',f,'rules',{rows:2,max:2000}),decisionEditor(f)]),
+  groups('behaviors','動き',()=>({id:'',title:'',given:'',when:'',then:'',decision:null}),b=>[
    el('div',{class:'two'},input('動きのID',b,'id',{...slug,questionTarget:'behavior'}),input('見出し',b,'title',{required:true,max:120})),
-   input('前提（任意）',b,'given',{rows:2,max:1500}),input('操作・条件',b,'when',{rows:2,max:1500,required:true}),input('期待する結果',b,'then',{rows:2,max:1500,required:true})]),
+   input('前提（任意）',b,'given',{rows:2,max:1500}),input('操作・条件',b,'when',{rows:2,max:1500,required:true}),input('期待する結果',b,'then',{rows:2,max:1500,required:true}),decisionEditor(b)]),
   questionsCard,
   el('div',{class:'row-actions'},el('button',{type:'submit',class:'button primary',disabled:saving?'':undefined},saving?'保存中…':'保存'),action('キャンセル','secondary',()=>{if(saving||!leaveEdit())return;status();render();focusTitle();}))
  );

@@ -1,7 +1,8 @@
 export type FieldType = 'text' | 'number' | 'select' | 'boolean' | 'date' | 'other';
 export type SpecStatus = 'draft' | 'review' | 'confirmed';
-export interface Field { id: string; label: string; type: FieldType; required: boolean; rules: string }
-export interface Behavior { id: string; title: string; given: string; when: string; then: string }
+export interface DecisionRecord { decidedAt: string; rationale: string; rejectedOptions: string[]; references: string[] }
+export interface Field { id: string; label: string; type: FieldType; required: boolean; rules: string; decision: DecisionRecord | null }
+export interface Behavior { id: string; title: string; given: string; when: string; then: string; decision: DecisionRecord | null }
 export type QuestionTargetType = 'screen' | 'field' | 'behavior';
 export interface OpenQuestion { id: string; targetType: QuestionTargetType; targetId: string; question: string; options: string[]; answer: string | null }
 export interface ScreenImage { path: string; alt: string }
