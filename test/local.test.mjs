@@ -1,11 +1,12 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { execFileSync } from 'node:child_process';
-import {mkdtemp,rm} from 'node:fs/promises';
+import {mkdtemp,rm,writeFile} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {start} from '../dist/src/server.js';
+import {formatCsv,importCsv} from '../dist/src/csv.js';
 
 const cli=fileURLToPath(new URL('../dist/src/cli.js',import.meta.url));
 const cmd=(cwd,...args)=>execFileSync(process.execPath,[cli,...args],{cwd,encoding:'utf8',stdio:['ignore','pipe','pipe']});
@@ -27,6 +28,37 @@ test('init is explicit, demo exported as structured JSON, existing files kept',a
 test('empty project can start without a reference image',async t=>{
  const dir=await project(t,false);
  assert.deepEqual(JSON.parse(cmd(dir,'export')),{version:1,screens:[]});
+});
+test('CSV export and import update matching records while preserving other screen details',async t=>{
+ const dir=await project(t,true);
+ const csv=cmd(dir,'export','--format','csv');
+ assert.match(csv,/^screen_id,screen_title,category,description,field_id,field_label,field_type,required,rules\r\n/);
+ const path=join(dir,'spec-import.csv');
+ await writeFile(path,'screen_id,screen_title,category,description,field_id,field_label,field_type,required,rules\r\nrefund-new,"返金,申請",決済,"説明, 続き",requester,申請者,text,true,"A ""quoted"" rule"\r\nnew-screen,新しい画面,,,,,,,\r\n');
+ assert.match(cmd(dir,'import','--format','csv',path),/画面 2 件、項目 1 件/);
+ const specs=JSON.parse(cmd(dir,'export'));
+ const updated=specs.screens.find(s=>s.id==='refund-new');
+ assert.equal(updated.title,'返金,申請');
+ assert.equal(updated.description,'説明, 続き');
+ assert.equal(updated.image.path,'assets/refund.png');
+ assert.equal(updated.behaviors.length,2);
+ assert.equal(updated.fields.find(f=>f.id==='requester').rules,'A "quoted" rule');
+ assert.equal(specs.screens.find(s=>s.id==='new-screen').fields.length,0);
+ const before=cmd(dir,'export');
+ await writeFile(path,'screen_id,screen_title,category,description,field_id,field_label,field_type,required,rules\r\ninvalid-screen,失敗,,,field,項目,unknown,true,\r\n');
+ assert.throws(()=>cmd(dir,'import','--format','csv',path));
+ assert.equal(cmd(dir,'export'),before);
+});
+test('CSV spreadsheet exports neutralize formulas and the importer rejects malformed quoted cells',()=>{
+ const specs={version:1,screens:[{id:'screen-one',title:'=1+1',category:'+1+1',description:'@SUM(A1:A2)',image:null,fields:[],behaviors:[]}]};
+ const csv=formatCsv(specs);
+ assert.ok(csv.includes("screen-one,'=1+1,'+1+1,'@SUM(A1:A2),"));
+ const restored=importCsv(csv,{version:1,screens:[]}).data.screens[0];
+ assert.equal(restored.title,'=1+1');
+ assert.equal(restored.category,'+1+1');
+ assert.equal(restored.description,'@SUM(A1:A2)');
+ const header='screen_id,screen_title,category,description,field_id,field_label,field_type,required,rules';
+ assert.throws(()=>importCsv(header+'\r\nscreen-one,"title"x,category,description,,,,,\r\n',{version:1,screens:[]}),/閉じ引用符/);
 });
 test('local HTTP loads UI and PNG; writes match export and older drafts are rejected',async t=>{
  const dir=await project(t,true);
