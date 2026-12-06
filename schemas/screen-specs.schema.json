@@ -86,6 +86,13 @@
           "items": {
             "$ref": "#/$defs/behavior"
           }
+        },
+        "questions": {
+          "type": "array",
+          "maxItems": 80,
+          "items": {
+            "$ref": "#/$defs/question"
+          }
         }
       }
     },
@@ -184,6 +191,26 @@
           "pattern": "\\S"
         }
       }
+    },
+    "question": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "targetType", "targetId", "question", "options", "answer"],
+      "properties": {
+        "id": {"$ref": "#/$defs/id"},
+        "targetType": {"enum": ["screen", "field", "behavior"]},
+        "targetId": {"type": "string", "maxLength": 64},
+        "question": {"type": "string", "minLength": 1, "maxLength": 500, "pattern": "\\S"},
+        "options": {"type": "array", "maxItems": 10, "items": {"type": "string", "minLength": 1, "maxLength": 120, "pattern": "\\S"}},
+        "answer": {"oneOf": [{"type": "string", "maxLength": 2000}, {"type": "null"}]}
+      },
+      "allOf": [{
+        "if": {"properties": {"targetType": {"const": "screen"}}, "required": ["targetType"]},
+        "then": {"properties": {"targetId": {"const": ""}}}
+      }, {
+        "if": {"properties": {"targetType": {"enum": ["field", "behavior"]}}, "required": ["targetType"]},
+        "then": {"properties": {"targetId": {"minLength": 1, "pattern": "\\S"}}}
+      }]
     }
   }
 }
