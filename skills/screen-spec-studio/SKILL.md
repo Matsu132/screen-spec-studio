@@ -41,7 +41,7 @@ npx --no-install screen-specs dev
 - 空の仕様から始める場合は `init` の `--demo` を外す。既存の `screen-specs/` がある場合はその内容を使う。
 - 既定URLは `http://127.0.0.1:4173`。使用中なら `npx --no-install screen-specs dev --port 4180`。
 - 起動は必要な場合だけ行う。仕様を読むだけならJSONを直接読むか `npx --no-install screen-specs export` を使う。
-- `export` はJSONを標準出力へ出す。`export --format markdown` は仕様をMarkdownへ出力する。UIの「JSONを出力」も利用できる。ローカル専用のHost・Origin検証を無効化して共有サーバーとして公開しない。
+- `export` はJSONを標準出力へ出す。`export --format markdown > screen-specs/spec.md` はMarkdownを `screen-specs/spec.md` に保存する。画像リンクはこのファイルからの相対パスなので、`screen-specs/` 内に保存する。UIの「JSONを出力」も利用できる。ローカル専用のHost・Origin検証を無効化して共有サーバーとして公開しない。
 - ライブラリを更新したらインストール済みのREADMEとpackage.jsonでバージョン・必要なNode.jsを確認する。
 
 ## データ形式

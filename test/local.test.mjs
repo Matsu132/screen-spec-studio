@@ -1,9 +1,10 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { execFileSync } from 'node:child_process';
+import {existsSync} from 'node:fs';
 import {mkdtemp,rm} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
-import {join} from 'node:path';
+import {join,resolve} from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {start} from '../dist/src/server.js';
 
@@ -25,6 +26,9 @@ test('init is explicit, demo exported as structured JSON, existing files kept',a
  assert.match(markdown,/^# 画面仕様書/m);
  assert.match(markdown,/\| 金額 \| number \| はい \| 1円以上の整数を入力する。 \|/);
  assert.match(markdown,/assets\/refund\.png/);
+ const imageReference=markdown.match(/!\[[^\]]*\]\(([^)]+)\)/)?.[1];
+ assert.ok(imageReference);
+ assert.equal(existsSync(resolve(dir,'screen-specs',imageReference)),true);
  assert.throws(()=>cmd(dir,'init'), /すでにあります/);
  assert.equal(cmd(dir,'export'),before);
 });
