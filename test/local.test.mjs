@@ -6,6 +6,7 @@ import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {start} from '../dist/src/server.js';
+import {formatHtml} from '../dist/src/html.js';
 
 const cli=fileURLToPath(new URL('../dist/src/cli.js',import.meta.url));
 const cmd=(cwd,...args)=>execFileSync(process.execPath,[cli,...args],{cwd,encoding:'utf8',stdio:['ignore','pipe','pipe']});
@@ -23,6 +24,14 @@ test('init is explicit, demo exported as structured JSON, existing files kept',a
  assert.equal(data.screens[1].fields.length,0);
  assert.throws(()=>cmd(dir,'init'), /すでにあります/);
  assert.equal(cmd(dir,'export'),before);
+ const html=cmd(dir,'export','--format','html');
+ assert.match(html,/^<!doctype html>/);
+ assert.match(html,/<html lang="ja">/);
+ assert.match(html,/src="assets\/refund\.png"/);
+ assert.match(html,/<table>/);
+ const encodedPath=structuredClone(data);
+ encodedPath.screens[0].image.path='assets/%2e%2e/secret.png';
+ assert.match(formatHtml(encodedPath),/src="assets\/%252e%252e\/secret\.png"/);
 });
 test('empty project can start without a reference image',async t=>{
  const dir=await project(t,false);
