@@ -1,4 +1,4 @@
-import type { Specs, FieldType, SpecStatus } from './types.js';
+import type { Specs, FieldType, SpecStatus, OpenQuestion, QuestionTargetType } from './types.js';
 import { errorCode } from './types.js';
 import { constants } from 'node:fs';
 import { mkdir, realpath, open, rename, unlink } from 'node:fs/promises';
@@ -54,8 +54,21 @@ export function validate(input: unknown): Specs {
     }),'動き');
     const status=s.status===undefined?'draft':str(s.status,16,'仕様の状態',true);
     assert(['draft','review','confirmed'].includes(status),'仕様の状態はdraft・review・confirmedのいずれかを指定してください。');
+    const questions=unique(list(s.questions??[],80,'未決事項').map(value=>{
+      const q=obj(value,'未決事項');
+      const targetType=str(q.targetType,16,'未決事項の対象',true);
+      assert(['screen','field','behavior'].includes(targetType),'未決事項の対象はscreen・field・behaviorのいずれかを指定してください。');
+      const targetId=str(q.targetId,64,'未決事項の対象ID');
+      if(targetType==='screen')assert(!targetId,'画面全体の未決事項では対象IDを空にしてください。');
+      if(targetType==='field')assert(fields.some(field=>field.id===targetId),'未決事項が参照する項目がありません。');
+      if(targetType==='behavior')assert(behaviors.some(behavior=>behavior.id===targetId),'未決事項が参照する動きがありません。');
+      const options=list(q.options,10,'選択肢').map(option=>str(option,120,'選択肢',true));
+      assert(new Set(options).size===options.length,'選択肢が重複しています。');
+      const answer=q.answer===undefined||q.answer===null||q.answer===''?null:str(q.answer,2000,'回答',true);
+      return {id:id(q.id,'未決事項ID'),targetType:targetType as QuestionTargetType,targetId,question:str(q.question,500,'質問',true),options,answer};
+    }),'未決事項');
     const image = s.image === null ? null : {path:assetPath(obj(s.image,'画像').path),alt:str(obj(s.image,'画像').alt,240,'画像の説明')};
-    return {id:id(s.id,'画面ID'),title:str(s.title,120,'画面名',true),category:str(s.category,80,'カテゴリ'),description:str(s.description,3000,'画面の説明'),status:status as SpecStatus,image,fields,behaviors};
+    return {id:id(s.id,'画面ID'),title:str(s.title,120,'画面名',true),category:str(s.category,80,'カテゴリ'),description:str(s.description,3000,'画面の説明'),status:status as SpecStatus,image,fields,behaviors,questions};
   }),'画面') };
 }
 export async function bounded(path: string, max: number) {

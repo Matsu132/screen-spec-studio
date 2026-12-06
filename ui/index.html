@@ -11,6 +11,7 @@
 <div class="shell"><aside class="rail" aria-labelledby="list-title"><div class="rail-head"><h2 id="list-title">画面一覧</h2><button id="add-screen" class="button primary" type="button">＋ 新規作成</button></div>
 <label for="query">画面を検索</label><input id="query" type="search" placeholder="画面名、機能、項目で検索">
 <label for="status-filter">仕様の状態で絞り込み</label><select id="status-filter"><option value="all">すべての状態</option><option value="draft">下書き</option><option value="review">レビュー待ち</option><option value="confirmed">確定</option></select>
+<label for="question-filter">未決事項で絞り込み</label><select id="question-filter"><option value="all">すべて</option><option value="open">未回答あり</option><option value="none">未回答なし</option></select>
 <p id="count" class="quiet" role="status"></p><nav aria-label="画面一覧"><ul id="screens"></ul></nav></aside>
 <main id="detail" tabindex="-1"><p id="status" role="status" aria-live="polite"></p><div id="editor" aria-busy="true"><p class="quiet">仕様書を読み込んでいます…</p></div></main></div>
 </body></html>
