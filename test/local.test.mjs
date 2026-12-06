@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { execFileSync } from 'node:child_process';
-import {mkdtemp,rm} from 'node:fs/promises';
+import {mkdtemp,rm,readFile} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {fileURLToPath} from 'node:url';
@@ -61,4 +61,12 @@ test('local HTTP loads UI and PNG; writes match export and older drafts are reje
  assert.match(exported.headers.get('content-disposition'),/attachment/);
  assert.deepEqual(await exported.json(),normalized);
  assert.deepEqual(JSON.parse(cmd(dir,'export')),normalized);
+});
+test('JSON Schema rejects repeated slashes in image paths',async()=>{
+ const schema=JSON.parse(await readFile(new URL('../schemas/screen-specs.schema.json',import.meta.url),'utf8'));
+ const pattern=new RegExp(schema.$defs.image.properties.path.pattern);
+ assert.equal(pattern.test('assets/ref.png'),true);
+ assert.equal(pattern.test('assets/images/ref.png'),true);
+ assert.equal(pattern.test('assets//ref.png'),false);
+ assert.equal(pattern.test('assets/images//ref.png'),false);
 });
