@@ -4,6 +4,10 @@ function escape(value: string): string {
   return value.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;').replaceAll('"', '&quot;').replaceAll("'", '&#39;');
 }
 
+function imageUrl(path: string): string {
+  return path.split('/').map(encodeURIComponent).join('/');
+}
+
 function fieldRow(field: Field): string {
   return `<tr><th scope="row">${escape(field.label)}</th><td>${escape(field.type)}</td><td>${field.required ? '必須' : '任意'}</td><td>${escape(field.rules) || '—'}</td></tr>`;
 }
@@ -13,7 +17,7 @@ function behavior(behavior: Behavior): string {
 }
 
 function screen(screen: Screen): string {
-  const image=screen.image ? `<figure><img src="${escape(screen.image.path)}" alt="${escape(screen.image.alt)}"><figcaption>${escape(screen.image.path)}</figcaption></figure>` : '';
+  const image=screen.image ? `<figure><img src="${escape(imageUrl(screen.image.path))}" alt="${escape(screen.image.alt)}"><figcaption>${escape(screen.image.path)}</figcaption></figure>` : '';
   const fields=screen.fields.length
     ? `<div class="table-wrap"><table><thead><tr><th scope="col">項目名</th><th scope="col">種類</th><th scope="col">必須</th><th scope="col">入力・表示ルール</th></tr></thead><tbody>${screen.fields.map(fieldRow).join('')}</tbody></table></div>`
     : '<p class="muted">項目は未定義です。</p>';
