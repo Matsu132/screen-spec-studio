@@ -72,6 +72,9 @@ function displayValue(value: unknown){
  if(typeof value==='boolean')return value?'はい':'いいえ';
  return JSON.stringify(value);
 }
+function sameImage(a: Screen['image'],b: Screen['image']): boolean {
+ return a===null||b===null ? a===b : a.path===b.path&&a.alt===b.alt;
+}
 function compareRecords<T extends {id:string}>(before: T[], after: T[], name: string, labels: Record<string,string>): HTMLElement[] {
  const previous=new Map(before.map(item=>[item.id,item]));
  const current=new Map(after.map(item=>[item.id,item]));
@@ -98,7 +101,8 @@ function renderComparison(){
   if(!old){rows.push(el('li',{class:'diff-added'},'追加 · 画面 · '+screen.id+' · '+screen.title));continue;}
   const details: HTMLElement[]=[];
   for(const key of ['title','category','description','image'] as const){
-   if(JSON.stringify(old[key])!==JSON.stringify(screen[key]))details.push(el('li',{class:'diff-changed'},'変更 · 画面 · '+screen.id+' · '+({title:'画面名',category:'カテゴリ',description:'説明',image:'参考画像'}[key])+'　'+displayValue(old[key])+' → '+displayValue(screen[key])));
+   const changed=key==='image'?!sameImage(old.image,screen.image):old[key]!==screen[key];
+   if(changed)details.push(el('li',{class:'diff-changed'},'変更 · 画面 · '+screen.id+' · '+({title:'画面名',category:'カテゴリ',description:'説明',image:'参考画像'}[key])+'　'+displayValue(old[key])+' → '+displayValue(screen[key])));
   }
   details.push(...compareRecords(old.fields,screen.fields,'項目',{label:'項目名',type:'種類',required:'必須',rules:'入力・表示ルール'}));
   details.push(...compareRecords(old.behaviors,screen.behaviors,'動き',{title:'見出し',given:'前提',when:'操作・条件',then:'期待結果'}));
