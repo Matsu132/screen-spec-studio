@@ -114,11 +114,12 @@ function renderComparison(){
  editor.replaceChildren(head('仕様の差分','比較元 · '+comparison.name,[action('比較を閉じる','secondary',()=>{comparison=null;render();focusTitle();})]),el('section',{class:'card diff-card'},el('p',{},total?total+'件の変更があります。':'差分はありません。'),rows.length?el('ul',{class:'diff-list'},rows):el('p',{class:'quiet'},'仕様に変更はありません。')));
 }
 async function compareFile(file: File){
- if(!state || saving || !leaveEdit())return;
+ if(!state || saving)return;
  if(file.size>512*1024){status('比較するJSONが512 KiBを超えています。',true);return;}
  try{
   const parsed: unknown=JSON.parse(await file.text());
   if(!validateComparison(parsed)){status('version 1の画面仕様JSONを選択してください。',true);return;}
+  if(!leaveEdit())return;
   comparison={name:file.name,data:parsed};editing=false;draft=null;render();focusTitle();status();
  }catch{status('JSONを読み込めませんでした。ファイル形式を確認してください。',true);}
 }
