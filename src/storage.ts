@@ -126,6 +126,8 @@ export async function writeImage(project: string, type: string, data: Uint8Array
   if (!valid) throw new AppError(400,'ファイルの内容と画像形式が一致しません。');
   const {folder}=await roots(project);
   const dir=join(folder,'assets');
+  const realAssets=await realpath(dir);
+  if(realAssets!==dir)throw new AppError(400,'assets ディレクトリの保存先が不正です。');
   const name='upload-'+randomUUID()+ext;
   const f=await open(join(dir,name),'wx',0o600);
   try { await f.writeFile(bytes); }

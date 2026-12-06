@@ -9,7 +9,7 @@ function by<T extends HTMLElement = HTMLElement>(id: string): T {
 const fields: FieldType[] = ['text','number','select','boolean','date','other'];
 const typeLabels: Record<FieldType, string> = {text:'文字',number:'数値',select:'選択式',boolean:'はい／いいえ',date:'日付',other:'その他'};
 const copy = <T,>(x: T): T => structuredClone(x);
-let state: ApiState | undefined, selected: string | undefined, editing=false, draft: Screen | null = null, saving=false;
+let state: ApiState | undefined, selected: string | undefined, editing=false, draft: Screen | null = null, saving=false, uploadingImage=false;
 const list=by('screens'), editor=by('editor'), query=by<HTMLInputElement>('query'), notice=by('status');
 function el<K extends keyof HTMLElementTagNameMap>(tag: K, attrs: Record<string, string | number | undefined> = {}, ...children: Child[]): HTMLElementTagNameMap[K]{
  const node=document.createElement(tag);
@@ -45,7 +45,7 @@ function renderList(){
  }
  if(!rows.length)list.append(el('li',{class:'quiet'},'該当する画面がありません。'));
 }
-function leaveEdit(){if(editing&&!confirm('保存していない編集中の内容を破棄しますか？'))return false;editing=false;draft=null;return true;}
+function leaveEdit(){if(uploadingImage){status('画像を取り込んでいます。完了してから操作してください。',true);return false;}if(editing&&!confirm('保存していない編集中の内容を破棄しますか？'))return false;editing=false;draft=null;return true;}
 function begin(s: Screen | null){if(saving||!leaveEdit())return;draft=s?copy(s):{id:'',title:'',category:'',description:'',image:null,fields:[],behaviors:[]};editing=true;editingOrigin=s?.id??null;status();render();focusTitle();}
 function show(s: Screen){
  const preview=el('div',{class:'preview'});
@@ -86,14 +86,14 @@ function edit(){
  file.addEventListener('change',async()=>{
   const selectedFile=file.files?.[0];if(!selectedFile||!state)return;
   if(selectedFile.size>5*1024*1024){status('画像は1枚5 MiB以下にしてください。',true);file.value='';return;}
-  const current=state;const target=image;file.disabled=true;status('参考画像を取り込んでいます…');
+  const current=state;const target=image;uploadingImage=true;file.disabled=true;const submit=editor.querySelector<HTMLButtonElement>('button[type=submit]');if(submit)submit.disabled=true;status('参考画像を取り込んでいます…');
   try{
    const res=await fetch('/api/image',{method:'POST',headers:{'Content-Type':selectedFile.type,'X-Screen-Specs-Token':current.token},body:selectedFile});
    const data=await res.json();if(!res.ok)throw Error(data.error||'画像を取り込めません。');
    if(draft!==currentDraft)return;
    target.path=data.path;status('画像を取り込みました。代替テキストを確認して保存してください。');edit();
   }catch(err){status(err instanceof Error?err.message:'画像を取り込めません。',true);file.value='';}
-  finally{file.disabled=false;}
+  finally{uploadingImage=false;file.disabled=false;const currentSubmit=editor.querySelector<HTMLButtonElement>('button[type=submit]');if(currentSubmit)currentSubmit.disabled=saving;}
  });
  const img=card('参考画像',[el('label',{},'画像ファイル（PNG・JPEG・WebP・GIF、5 MiB以下）',file),input('画像の相対パス（任意）',image,'path',{placeholder:'assets/refund.png',max:260}),input('画像の説明（代替テキスト）',image,'alt',{max:240}),el('p',{class:'quiet'},'選択した画像は screen-specs/assets/ に取り込みます。取り込み後に代替テキストを確認してください。')],'wide');
  const groups=<K extends 'fields' | 'behaviors'>(kind: K, noun: string, make: () => Screen[K][number], renderRow: (row: Screen[K][number]) => Child)=>card(noun,[
@@ -114,7 +114,7 @@ function edit(){
  editor.replaceChildren(head(newScreen?'画面を追加':'画面を編集','仕様の編集',[]),form);
 }
 async function save(e: SubmitEvent){
- e.preventDefault();if(saving || !state || !draft || !(e.currentTarget instanceof HTMLFormElement))return;
+ e.preventDefault();if(saving || uploadingImage || !state || !draft || !(e.currentTarget instanceof HTMLFormElement))return;
  const idx=state.data.screens.findIndex(s=>s.id===selected);
  const original=editingOrigin;
  const next=copy(state.data), s=copy(draft);

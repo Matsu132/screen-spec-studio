@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { execFileSync } from 'node:child_process';
-import {mkdtemp,rm,readFile} from 'node:fs/promises';
+import {mkdtemp,rm,readFile,rename,symlink,readdir} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {fileURLToPath} from 'node:url';
@@ -80,4 +80,9 @@ test('reference images can be uploaded locally with the editor token and size/ty
  const retrieved=await fetch(origin+'/api/image?'+new URLSearchParams({path:asset.path}));
  assert.equal(retrieved.headers.get('content-type'),'image/png');
  assert.deepEqual([...new Uint8Array(await retrieved.arrayBuffer())],[...png]);
+ const assets=join(dir,'screen-specs','assets'),outside=join(dir,'moved-assets');
+ await rename(assets,outside);await symlink(outside,assets,'dir');
+ const symlinkUpload=await fetch(origin+'/api/image',{method:'POST',headers:{Origin:origin,'X-Screen-Specs-Token':state.token,'Content-Type':'image/png'},body:png});
+ assert.equal(symlinkUpload.status,400);
+ assert.equal((await readdir(outside)).length,2);
 });
