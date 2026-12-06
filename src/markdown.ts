@@ -6,6 +6,7 @@ function text(value: string): string {
     .replaceAll('<', '&lt;')
     .replaceAll('>', '&gt;')
     .replaceAll('\\', '\\\\')
+    .replaceAll('!', '\\!')
     .replaceAll('|', '\\|')
     .replace(/[\r\n]+/g, ' / ');
 }

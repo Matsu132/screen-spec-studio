@@ -42,6 +42,12 @@ test('Markdown safely escapes image alt text and path delimiters',()=>{
  assert.match(markdown,/!\[foo\\\]\(https:\/\/example\.invalid\/pixel\.png\)\]\(assets\/refund%29\.png\)/);
  assert.doesNotMatch(markdown,/!\[foo\]\(https:\/\/example\.invalid\/pixel\.png\)/);
 });
+test('Markdown free text cannot introduce remote image syntax',()=>{
+ const markdown=formatMarkdown({version:1,screens:[{id:'test',title:'test',category:'',description:'![screen](https://example.invalid/screen.png)',image:null,fields:[{id:'field',label:'Field',type:'text',required:false,rules:'![field](https://example.invalid/field.png)'}],behaviors:[]}]});
+ assert.match(markdown,/\\!\[screen\]\(https:\/\/example\.invalid\/screen\.png\)/);
+ assert.match(markdown,/\\!\[field\]\(https:\/\/example\.invalid\/field\.png\)/);
+ assert.doesNotMatch(markdown,/\n- 説明: !\[/);
+});
 test('local HTTP loads UI and PNG; writes match export and older drafts are rejected',async t=>{
  const dir=await project(t,true);
  const {server,origin}=await start(dir,{port:0});
