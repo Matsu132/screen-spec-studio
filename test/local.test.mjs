@@ -19,6 +19,7 @@ test('init is explicit, demo exported as structured JSON, existing files kept',a
  const dir=await project(t,true);
  const before=cmd(dir,'export');
  const data=JSON.parse(before);
+ assert.equal(data.screens[0].owner,'');
  assert.equal(data.screens[0].status,'draft');
  assert.equal(data.screens[0].image.path,'assets/refund.png');
  assert.equal(data.screens[1].fields.length,0);
@@ -54,22 +55,28 @@ test('local HTTP loads UI and PNG; writes match export and older drafts are reje
  const normalized=structuredClone(read.data);
  normalized.screens[0].title='返金を登録する（確認済み）';
  normalized.screens[0].status='confirmed';
- normalized.screens.push({id:'draft-only',title:'画像だけの下書き',category:'試作',description:'',status:'draft',image:{path:'assets/refund.png',alt:'参考'},fields:[],behaviors:[]});
+ normalized.screens[0].owner='refund-team';
+ normalized.screens.push({id:'draft-only',title:'画像だけの下書き',category:'試作',description:'',owner:'',status:'draft',image:{path:'assets/refund.png',alt:'参考'},fields:[],behaviors:[]});
  assert.equal((await put({...normalized,version:2})).status,400);
  assert.equal((await put({...normalized,screens:normalized.screens.map((s,i)=>i? s:{...s,status:'unknown'})})).status,400);
+ assert.equal((await put({...normalized,screens:normalized.screens.map((s,i)=>i? s:{...s,owner:'x'.repeat(121)})})).status,400);
  const updated=await put(normalized);
  assert.equal(updated.status,200);
- assert.equal((await updated.json()).data.screens[0].status,'confirmed');
+ const saved=(await updated.json()).data;
+ assert.equal(saved.screens[0].status,'confirmed');
+ assert.equal(saved.screens[0].owner,'refund-team');
  assert.equal((await put()).status,409);
  const exported=await fetch(origin+'/api/export');
  assert.match(exported.headers.get('content-disposition'),/attachment/);
  assert.deepEqual(await exported.json(),normalized);
  assert.deepEqual(JSON.parse(cmd(dir,'export')),normalized);
 });
-test('status schema preserves the supported workflow states as an optional property',async()=>{
+test('owner and status remain optional in the schema for legacy documents',async()=>{
  const schema=JSON.parse(await readFile(new URL('../schemas/screen-specs.schema.json',import.meta.url),'utf8'));
  assert.equal(schema.$defs.screen.required.includes('status'),false);
  assert.deepEqual(schema.$defs.screen.properties.status.enum,['draft','review','confirmed']);
+ assert.equal(schema.$defs.screen.required.includes('owner'),false);
+ assert.equal(schema.$defs.screen.properties.owner.maxLength,120);
 });
 test('JSON Schema rejects repeated slashes in image paths',async()=>{
  const schema=JSON.parse(await readFile(new URL('../schemas/screen-specs.schema.json',import.meta.url),'utf8'));

@@ -58,6 +58,11 @@
           "type": "string",
           "maxLength": 3000
         },
+        "owner": {
+          "type": "string",
+          "maxLength": 120,
+          "description": "仕様の担当者"
+        },
         "status": {
           "type": "string",
           "enum": ["draft", "review", "confirmed"],
