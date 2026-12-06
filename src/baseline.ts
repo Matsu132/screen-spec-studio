@@ -7,6 +7,7 @@ import type { Specs } from './types.js';
 export interface BaselineInfo { name: string; commit: string; specHash: string; createdAt: string }
 interface BaselineFile extends BaselineInfo { version: 1; specs: Specs }
 const namePattern=/^[a-z0-9][a-z0-9-]{0,63}$/;
+const BASELINE_LIMIT=LIMIT*8;
 
 function checkedName(value: string): string {
   if(!namePattern.test(value))throw new AppError(400,'ベースライン名は英小文字・数字・ハイフンで指定してください。');
@@ -28,12 +29,18 @@ async function baselineFolder(project: string, create: boolean): Promise<string>
   return path;
 }
 
-function commitAt(project: string): string {
+async function commitAt(project: string): Promise<string> {
   try {
     const dirty=execFileSync('git',['status','--porcelain','--','screen-specs/specs.json'],{cwd:project,encoding:'utf8',stdio:['ignore','pipe','ignore']}).trim();
     if(dirty)throw new AppError(400,'正確なコミットと結び付けるため、screen-specs/specs.jsonを先にコミットしてください。');
     const value=execFileSync('git',['rev-parse','--verify','HEAD'],{cwd:project,encoding:'utf8',stdio:['ignore','pipe','ignore']}).trim();
     if(!/^(?:[0-9a-f]{40}|[0-9a-f]{64})$/.test(value))throw new Error('invalid commit');
+    let committed: Buffer;
+    try { committed=execFileSync('git',['show','HEAD:screen-specs/specs.json'],{cwd:project,encoding:'buffer',maxBuffer:LIMIT+1,stdio:['ignore','pipe','ignore']}); }
+    catch { throw new AppError(400,'screen-specs/specs.json がGitのコミットに含まれていません。'); }
+    const {spec}=await roots(project);
+    const current=await bounded(spec,LIMIT);
+    if(!committed.equals(current))throw new AppError(400,'Gitのコミット内容と現在の仕様JSONが一致しません。');
     return value;
   } catch(error) {
     if(error instanceof AppError)throw error;
@@ -43,7 +50,7 @@ function commitAt(project: string): string {
 
 export async function saveBaseline(project: string, requestedName: string): Promise<BaselineInfo> {
   const name=checkedName(requestedName);
-  const [{data,revision:specHash},commit]=await Promise.all([readSpecs(project),Promise.resolve(commitAt(project))]);
+  const [{data,revision:specHash},commit]=await Promise.all([readSpecs(project),commitAt(project)]);
   const info={name,commit,specHash,createdAt:new Date().toISOString()};
   const record: BaselineFile={version:1,...info,specs:data};
   const path=join(await baselineFolder(project,true),name+'.json');
@@ -51,14 +58,18 @@ export async function saveBaseline(project: string, requestedName: string): Prom
     if((error as NodeJS.ErrnoException).code==='EEXIST')throw new AppError(409,'同じ名前のベースラインがすでにあります。');
     throw error;
   });
-  try { await file.writeFile(JSON.stringify(record,null,2)+'\n'); }
+  try {
+    const contents=JSON.stringify(record,null,2)+'\n';
+    if(Buffer.byteLength(contents)>BASELINE_LIMIT)throw new AppError(413,'ベースラインが大きすぎます。');
+    await file.writeFile(contents);
+  }
   finally { await file.close(); }
   return info;
 }
 
 async function readRecord(path: string, name: string): Promise<BaselineFile> {
   let value: unknown;
-  try { value=JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(await bounded(path,LIMIT+8192))); }
+  try { value=JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(await bounded(path,BASELINE_LIMIT))); }
   catch(error) {
     if(error instanceof AppError)throw error;
     throw new AppError(400,'ベースラインのJSONを読み込めません。');
