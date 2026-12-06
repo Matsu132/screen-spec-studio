@@ -6,7 +6,7 @@ import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {start} from '../dist/src/server.js';
-import {filterScreens,screenCategories} from '../dist/src/filter.js';
+import {categoryLabel,filterScreens,screenCategories} from '../dist/src/filter.js';
 
 const cli=fileURLToPath(new URL('../dist/src/cli.js',import.meta.url));
 const cmd=(cwd,...args)=>execFileSync(process.execPath,[cli,...args],{cwd,encoding:'utf8',stdio:['ignore','pipe','pipe']});
@@ -35,6 +35,9 @@ test('category named all remains selectable separately from the all-categories f
  assert.deepEqual(filterScreens(screens,'','all','all').map(screen=>screen.id),['one']);
  assert.deepEqual(filterScreens(screens,'',null,'all').map(screen=>screen.id),['one','two']);
  assert.deepEqual(screenCategories(screens),['all','other']);
+});
+test('empty and literal 未分類 categories have distinct labels',()=>{
+ assert.deepEqual(['','未分類'].map(categoryLabel),['（空欄）','未分類']);
 });
 test('local HTTP loads UI and PNG; writes match export and older drafts are rejected',async t=>{
  const dir=await project(t,true);

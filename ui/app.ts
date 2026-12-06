@@ -1,5 +1,5 @@
 import type { ApiState, Screen, Field, Behavior, FieldType, SpecStatus } from '../src/types.js';
-import { filterScreens, screenCategories } from '../src/filter.js';
+import { categoryLabel, filterScreens, screenCategories } from '../src/filter.js';
 type Child = Node | string | number | false | null | undefined | Child[];
 interface InputOptions { rows?: number; choices?: FieldType[]; check?: boolean; placeholder?: string; required?: boolean; max?: number; pattern?: string }
 function by<T extends HTMLElement = HTMLElement>(id: string): T {
@@ -36,7 +36,7 @@ function renderList(){
  if(!state)return;
  availableCategories=screenCategories(state.data.screens);
  if(selectedCategory!==null&&!availableCategories.includes(selectedCategory))selectedCategory=null;
- categoryFilter.replaceChildren(el('option',{value:'all'},'すべてのカテゴリ'),...availableCategories.map((value,index)=>el('option',{value:'category-'+index},value||'未分類')));
+ categoryFilter.replaceChildren(el('option',{value:'all'},'すべてのカテゴリ'),...availableCategories.map((value,index)=>el('option',{value:'category-'+index},categoryLabel(value))));
  categoryFilter.value=selectedCategory===null?'all':'category-'+availableCategories.indexOf(selectedCategory);
  const rows=filterScreens(state.data.screens,query.value,selectedCategory,statusFilter.value as SpecStatus|'all');
  by('count').textContent=rows.length+'件／全'+state.data.screens.length+'件';

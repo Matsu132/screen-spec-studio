@@ -4,6 +4,10 @@ export function screenCategories(screens: Screen[]): string[] {
   return [...new Set(screens.map(screen=>screen.category))].sort((a,b)=>a.localeCompare(b,'ja'));
 }
 
+export function categoryLabel(category: string): string {
+  return category===''?'（空欄）':category;
+}
+
 export function filterScreens(screens: Screen[], query: string, category: string | null, status: SpecStatus | 'all'): Screen[] {
   const terms=query.trim().toLocaleLowerCase().split(/\s+/).filter(Boolean);
   return screens.filter(screen=>{
