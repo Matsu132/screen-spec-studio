@@ -1,4 +1,4 @@
-import type { ApiState, Screen, Field, Behavior, FieldType } from '../src/types.js';
+import type { ApiState, Specs, Screen, Field, Behavior, FieldType } from '../src/types.js';
 type Child = Node | string | number | false | null | undefined | Child[];
 interface InputOptions { rows?: number; choices?: FieldType[]; check?: boolean; placeholder?: string; required?: boolean; max?: number; pattern?: string }
 function by<T extends HTMLElement = HTMLElement>(id: string): T {
@@ -10,6 +10,7 @@ const fields: FieldType[] = ['text','number','select','boolean','date','other'];
 const typeLabels: Record<FieldType, string> = {text:'文字',number:'数値',select:'選択式',boolean:'はい／いいえ',date:'日付',other:'その他'};
 const copy = <T,>(x: T): T => structuredClone(x);
 let state: ApiState | undefined, selected: string | undefined, editing=false, draft: Screen | null = null, saving=false;
+let comparison: { name: string; data: Specs } | null = null;
 const list=by('screens'), editor=by('editor'), query=by<HTMLInputElement>('query'), notice=by('status');
 function el<K extends keyof HTMLElementTagNameMap>(tag: K, attrs: Record<string, string | number | undefined> = {}, ...children: Child[]): HTMLElementTagNameMap[K]{
  const node=document.createElement(tag);
@@ -46,7 +47,82 @@ function renderList(){
  if(!rows.length)list.append(el('li',{class:'quiet'},'該当する画面がありません。'));
 }
 function leaveEdit(){if(editing&&!confirm('保存していない編集中の内容を破棄しますか？'))return false;editing=false;draft=null;return true;}
-function begin(s: Screen | null){if(saving||!leaveEdit())return;draft=s?copy(s):{id:'',title:'',category:'',description:'',image:null,fields:[],behaviors:[]};editing=true;editingOrigin=s?.id??null;status();render();focusTitle();}
+function begin(s: Screen | null){if(saving||!leaveEdit())return;comparison=null;draft=s?copy(s):{id:'',title:'',category:'',description:'',image:null,fields:[],behaviors:[]};editing=true;editingOrigin=s?.id??null;status();render();focusTitle();}
+function uniqueRecordIds(records: unknown[]): boolean {
+ const ids=new Set<string>();
+ return records.every(record=>{
+  if(!record||typeof record!=='object'||Array.isArray(record)||!('id' in record)||typeof record.id!=='string'||ids.has(record.id))return false;
+  ids.add(record.id);return true;
+ });
+}
+function isRecord(value: unknown): value is Record<string,unknown> {return Boolean(value)&&typeof value==='object'&&!Array.isArray(value);}
+function validateComparison(value: unknown): value is Specs {
+ if(!isRecord(value))return false;
+ const data=value as Partial<Specs>;
+ if(data.version!==1 || !Array.isArray(data.screens))return false;
+ const ids=new Set<string>();
+ return data.screens.every(screen=>{
+  if(!isRecord(screen)||typeof screen.id!=='string'||ids.has(screen.id)||typeof screen.title!=='string'||typeof screen.category!=='string'||typeof screen.description!=='string'||!Object.hasOwn(screen,'image')||!(screen.image===null||(isRecord(screen.image)&&typeof screen.image.path==='string'&&typeof screen.image.alt==='string'))||!Array.isArray(screen.fields)||!Array.isArray(screen.behaviors))return false;
+  ids.add(screen.id);
+  return uniqueRecordIds(screen.fields)&&screen.fields.every(field=>isRecord(field)&&typeof field.label==='string'&&typeof field.type==='string'&&typeof field.required==='boolean'&&typeof field.rules==='string')&&uniqueRecordIds(screen.behaviors)&&screen.behaviors.every(behavior=>isRecord(behavior)&&typeof behavior.title==='string'&&typeof behavior.given==='string'&&typeof behavior.when==='string'&&typeof behavior.then==='string');
+ });
+}
+function displayValue(value: unknown){
+ if(value===null)return '未登録';
+ if(typeof value==='string')return value||'空欄';
+ if(typeof value==='boolean')return value?'はい':'いいえ';
+ return JSON.stringify(value);
+}
+function sameImage(a: Screen['image'],b: Screen['image']): boolean {
+ return a===null||b===null ? a===b : a.path===b.path&&a.alt===b.alt;
+}
+function compareRecords<T extends {id:string}>(before: T[], after: T[], name: string, labels: Record<string,string>): HTMLElement[] {
+ const previous=new Map(before.map(item=>[item.id,item]));
+ const current=new Map(after.map(item=>[item.id,item]));
+ const rows: HTMLElement[]=[];
+ for(const item of after){
+  const old=previous.get(item.id);
+  if(!old){rows.push(el('li',{class:'diff-added'},'追加 · '+name+' · '+item.id));continue;}
+  for(const key of Object.keys(item) as Array<keyof T>){
+   if(key==='id')continue;
+   const oldValue=old[key],newValue=item[key];
+   if(JSON.stringify(oldValue)!==JSON.stringify(newValue))rows.push(el('li',{class:'diff-changed'},'変更 · '+name+' · '+item.id+' · '+(labels[String(key)]??String(key))+ '　'+displayValue(oldValue)+' → '+displayValue(newValue)));
+  }
+ }
+ for(const item of before)if(!current.has(item.id))rows.push(el('li',{class:'diff-removed'},'削除 · '+name+' · '+item.id));
+ return rows;
+}
+function renderComparison(){
+ if(!comparison||!state)return;
+ const rows: HTMLElement[]=[];
+ const previous=new Map(comparison.data.screens.map(screen=>[screen.id,screen]));
+ const current=new Map(state.data.screens.map(screen=>[screen.id,screen]));
+ for(const screen of state.data.screens){
+  const old=previous.get(screen.id);
+  if(!old){rows.push(el('li',{class:'diff-added'},'追加 · 画面 · '+screen.id+' · '+screen.title));continue;}
+  const details: HTMLElement[]=[];
+  for(const key of ['title','category','description','image'] as const){
+   const changed=key==='image'?!sameImage(old.image,screen.image):old[key]!==screen[key];
+   if(changed)details.push(el('li',{class:'diff-changed'},'変更 · 画面 · '+screen.id+' · '+({title:'画面名',category:'カテゴリ',description:'説明',image:'参考画像'}[key])+'　'+displayValue(old[key])+' → '+displayValue(screen[key])));
+  }
+  details.push(...compareRecords(old.fields,screen.fields,'項目',{label:'項目名',type:'種類',required:'必須',rules:'入力・表示ルール'}));
+  details.push(...compareRecords(old.behaviors,screen.behaviors,'動き',{title:'見出し',given:'前提',when:'操作・条件',then:'期待結果'}));
+  if(details.length)rows.push(el('li',{class:'diff-screen'},el('h2',{},screen.title+' · '+screen.id),el('ul',{class:'diff-list'},details)));
+ }
+ for(const screen of comparison.data.screens)if(!current.has(screen.id))rows.push(el('li',{class:'diff-removed'},'削除 · 画面 · '+screen.id+' · '+screen.title));
+ const total=rows.reduce((sum,row)=>sum+row.querySelectorAll('li').length+(row.classList.contains('diff-added')||row.classList.contains('diff-removed')?1:0),0);
+ editor.replaceChildren(head('仕様の差分','比較元 · '+comparison.name,[action('比較を閉じる','secondary',()=>{comparison=null;render();focusTitle();})]),el('section',{class:'card diff-card'},el('p',{},total?total+'件の変更があります。':'差分はありません。'),rows.length?el('ul',{class:'diff-list'},rows):el('p',{class:'quiet'},'仕様に変更はありません。')));
+}
+async function compareFile(file: File){
+ if(!state || saving)return;
+ if(file.size>512*1024){status('比較するJSONが512 KiBを超えています。',true);return;}
+ try{
+  const parsed: unknown=JSON.parse(await file.text());
+  if(!validateComparison(parsed)){status('version 1の画面仕様JSONを選択してください。',true);return;}
+  if(!leaveEdit())return;
+  comparison={name:file.name,data:parsed};editing=false;draft=null;render();focusTitle();status();
+ }catch{status('JSONを読み込めませんでした。ファイル形式を確認してください。',true);}
+}
 function show(s: Screen){
  const preview=el('div',{class:'preview'});
  if(s.image){
@@ -119,12 +195,15 @@ async function save(e: SubmitEvent){
 let editingOrigin: string | null = null;
 function render(){
  renderList();
+ if(comparison){renderComparison();return;}
  if(editing){edit();return;}
  const s=state?.data?.screens.find(x=>x.id===selected);
  if(s)show(s);else editor.replaceChildren(el('div',{class:'card empty'},el('h1',{tabindex:'-1'},'画面仕様を追加しましょう'),el('p',{class:'quiet'},'画像だけでも登録できます。項目・動きのルールはあとから追加できます。'),action('＋ 画面を作成','primary',()=>begin(null))));
 }
 query.addEventListener('input',renderList);
 by('add-screen').addEventListener('click',()=>begin(null));
+by('compare-specs').addEventListener('click',()=>by<HTMLInputElement>('compare-file').click());
+by<HTMLInputElement>('compare-file').addEventListener('change',event=>{const file=(event.currentTarget as HTMLInputElement).files?.[0];if(file)void compareFile(file);event.currentTarget instanceof HTMLInputElement&&(event.currentTarget.value='');});
 (async()=>{try{
  const r=await fetch('/api/specs');const data=await r.json();
  if(!r.ok)throw Error(data.error||'仕様書を読み込めません。');
