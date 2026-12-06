@@ -58,6 +58,11 @@
           "type": "string",
           "maxLength": 3000
         },
+        "status": {
+          "type": "string",
+          "enum": ["draft", "review", "confirmed"],
+          "description": "仕様の確定状態"
+        },
         "image": {
           "oneOf": [
             {
