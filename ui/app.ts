@@ -47,23 +47,24 @@ function renderList(){
  if(!rows.length)list.append(el('li',{class:'quiet'},'該当する画面がありません。'));
 }
 function leaveEdit(){if(editing&&!confirm('保存していない編集中の内容を破棄しますか？'))return false;editing=false;draft=null;return true;}
-function begin(s: Screen | null){if(saving||!leaveEdit())return;draft=s?copy(s):{id:'',title:'',category:'',description:'',image:null,fields:[],behaviors:[]};editing=true;editingOrigin=s?.id??null;status();render();focusTitle();}
+function begin(s: Screen | null){if(saving||!leaveEdit())return;comparison=null;draft=s?copy(s):{id:'',title:'',category:'',description:'',image:null,fields:[],behaviors:[]};editing=true;editingOrigin=s?.id??null;status();render();focusTitle();}
 function uniqueRecordIds(records: unknown[]): boolean {
  const ids=new Set<string>();
  return records.every(record=>{
-  if(!record||typeof record!=='object'||!('id' in record)||typeof record.id!=='string'||ids.has(record.id))return false;
+  if(!record||typeof record!=='object'||Array.isArray(record)||!('id' in record)||typeof record.id!=='string'||ids.has(record.id))return false;
   ids.add(record.id);return true;
  });
 }
+function isRecord(value: unknown): value is Record<string,unknown> {return Boolean(value)&&typeof value==='object'&&!Array.isArray(value);}
 function validateComparison(value: unknown): value is Specs {
- if(!value || typeof value!=='object')return false;
+ if(!isRecord(value))return false;
  const data=value as Partial<Specs>;
  if(data.version!==1 || !Array.isArray(data.screens))return false;
  const ids=new Set<string>();
  return data.screens.every(screen=>{
-  if(!screen || typeof screen.id!=='string' || ids.has(screen.id) || !Array.isArray(screen.fields) || !Array.isArray(screen.behaviors))return false;
+  if(!isRecord(screen)||typeof screen.id!=='string'||ids.has(screen.id)||typeof screen.title!=='string'||typeof screen.category!=='string'||typeof screen.description!=='string'||!Object.hasOwn(screen,'image')||!(screen.image===null||(isRecord(screen.image)&&typeof screen.image.path==='string'&&typeof screen.image.alt==='string'))||!Array.isArray(screen.fields)||!Array.isArray(screen.behaviors))return false;
   ids.add(screen.id);
-  return uniqueRecordIds(screen.fields) && uniqueRecordIds(screen.behaviors);
+  return uniqueRecordIds(screen.fields)&&screen.fields.every(field=>isRecord(field)&&typeof field.label==='string'&&typeof field.type==='string'&&typeof field.required==='boolean'&&typeof field.rules==='string')&&uniqueRecordIds(screen.behaviors)&&screen.behaviors.every(behavior=>isRecord(behavior)&&typeof behavior.title==='string'&&typeof behavior.given==='string'&&typeof behavior.when==='string'&&typeof behavior.then==='string');
  });
 }
 function displayValue(value: unknown){
