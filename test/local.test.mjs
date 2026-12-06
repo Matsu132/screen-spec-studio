@@ -75,11 +75,12 @@ test('local HTTP loads UI and PNG; writes match export and older drafts are reje
  assert.deepEqual(await exported.json(),normalized);
  assert.deepEqual(JSON.parse(cmd(dir,'export')),normalized);
 });
-test('status schema enumerates the supported workflow states',async()=>{
+test('status and review dates are optional in the schema for legacy documents',async()=>{
  const schema=JSON.parse(await readFile(new URL('../schemas/screen-specs.schema.json',import.meta.url),'utf8'));
- assert.ok(schema.$defs.screen.required.includes('status'));
+ assert.equal(schema.$defs.screen.required.includes('status'),false);
  assert.deepEqual(schema.$defs.screen.properties.status.enum,['draft','review','confirmed']);
- assert.ok(schema.$defs.screen.required.includes('reviewedAt'));
+ assert.equal(schema.$defs.screen.required.includes('reviewedAt'),false);
+ assert.equal(schema.$defs.screen.required.includes('reviewDueAt'),false);
  assert.equal(schema.$defs.screen.properties.reviewDueAt.oneOf[0].format,'date');
 });
 test('review date filters identify overdue, scheduled and unset specifications',()=>{
@@ -87,4 +88,12 @@ test('review date filters identify overdue, scheduled and unset specifications',
  assert.equal(matchesReviewDate('2026-12-05','scheduled','2026-12-05'),true);
  assert.equal(matchesReviewDate(null,'unscheduled','2026-12-05'),true);
  assert.equal(matchesReviewDate('2026-12-04','scheduled','2026-12-05'),false);
+});
+test('JSON Schema rejects repeated slashes in image paths',async()=>{
+ const schema=JSON.parse(await readFile(new URL('../schemas/screen-specs.schema.json',import.meta.url),'utf8'));
+ const pattern=new RegExp(schema.$defs.image.properties.path.pattern);
+ assert.equal(pattern.test('assets/ref.png'),true);
+ assert.equal(pattern.test('assets/images/ref.png'),true);
+ assert.equal(pattern.test('assets//ref.png'),false);
+ assert.equal(pattern.test('assets/images//ref.png'),false);
 });
