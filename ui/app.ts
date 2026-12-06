@@ -52,7 +52,10 @@ function navigateFromLocation(event?: PopStateEvent){
  const url=new URL(window.location.href);
  const requested=url.searchParams.get('screen');
  const screen=state.data.screens.find(item=>item.id===requested);
- if(!screen)return;
+ if(!screen){
+  if(selected){const fallback=screenUrl(selected);history.replaceState({screenSpecIndex:currentHistoryIndex},'',fallback);currentUrl=fallback.toString();}
+  return;
+ }
  selected=screen.id;
  render();
  const target=url.hash ? document.getElementById(url.hash.slice(1)) : null;
