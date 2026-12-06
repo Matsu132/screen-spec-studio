@@ -40,6 +40,7 @@ function syncLocation(screenId: string, target?: string){
 function navigateFromLocation(event?: PopStateEvent){
  if(!state)return;
  const targetIndex=event?.state?.screenSpecIndex;
+ if(Number.isInteger(targetIndex)&&targetIndex===currentHistoryIndex){currentUrl=window.location.href;return;}
  if(editing&&!saving&&!leaveEdit()){
   if(Number.isInteger(targetIndex))history.go(currentHistoryIndex-targetIndex);
   else history.replaceState({screenSpecIndex:currentHistoryIndex},'',currentUrl);
