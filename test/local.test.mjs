@@ -66,8 +66,16 @@ test('local HTTP loads UI and PNG; writes match export and older drafts are reje
  assert.deepEqual(await exported.json(),normalized);
  assert.deepEqual(JSON.parse(cmd(dir,'export')),normalized);
 });
-test('status schema enumerates the supported workflow states',async()=>{
+test('status schema preserves the supported workflow states as an optional property',async()=>{
  const schema=JSON.parse(await readFile(new URL('../schemas/screen-specs.schema.json',import.meta.url),'utf8'));
- assert.ok(schema.$defs.screen.required.includes('status'));
+ assert.equal(schema.$defs.screen.required.includes('status'),false);
  assert.deepEqual(schema.$defs.screen.properties.status.enum,['draft','review','confirmed']);
+});
+test('JSON Schema rejects repeated slashes in image paths',async()=>{
+ const schema=JSON.parse(await readFile(new URL('../schemas/screen-specs.schema.json',import.meta.url),'utf8'));
+ const pattern=new RegExp(schema.$defs.image.properties.path.pattern);
+ assert.equal(pattern.test('assets/ref.png'),true);
+ assert.equal(pattern.test('assets/images/ref.png'),true);
+ assert.equal(pattern.test('assets//ref.png'),false);
+ assert.equal(pattern.test('assets/images//ref.png'),false);
 });

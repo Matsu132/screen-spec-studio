@@ -36,7 +36,6 @@
         "title",
         "category",
         "description",
-        "status",
         "image",
         "fields",
         "behaviors"
@@ -101,7 +100,7 @@
         "path": {
           "type": "string",
           "maxLength": 260,
-          "pattern": "^(?!.*(?:^|/)\\.{1,2}(?:/|$))assets/[^\\\\:\\u0000-\\u001f\\u007f]+\\.(?:[pP][nN][gG]|[jJ][pP][eE]?[gG]|[wW][eE][bB][pP]|[gG][iI][fF])$"
+          "pattern": "^(?!.*(?:^|/)\\.{1,2}(?:/|$))(?!.*//)assets/[^\\\\:\\u0000-\\u001f\\u007f]+\\.(?:[pP][nN][gG]|[jJ][pP][eE]?[gG]|[wW][eE][bB][pP]|[gG][iI][fF])$"
         },
         "alt": {
           "type": "string",
