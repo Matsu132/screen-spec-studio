@@ -42,6 +42,9 @@ test('local HTTP loads UI and PNG; writes match export and older drafts are reje
  const script=await fetch(origin+'/app.js');
  assert.match(script.headers.get('content-type'),/javascript/);
  assert.match(await script.text(),/function renderList/);
+ const review=await fetch(origin+'/src/review.js');
+ assert.equal(review.status,200);
+ assert.match(review.headers.get('content-type'),/javascript/);
  const css=await fetch(origin+'/style.css');
  assert.equal(css.status,200);
  assert.match(await css.text(),/prefers-reduced-motion/);
