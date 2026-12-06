@@ -1,11 +1,13 @@
 import { execFileSync } from 'node:child_process';
-import { mkdir, open, readdir, realpath, lstat } from 'node:fs/promises';
+import { createHash, randomUUID } from 'node:crypto';
+import { link, mkdir, open, readdir, realpath, lstat, unlink } from 'node:fs/promises';
 import { basename, join } from 'node:path';
 import { AppError, LIMIT, bounded, readSpecs, roots, validate } from './storage.js';
 import type { Specs } from './types.js';
 
 export interface BaselineInfo { name: string; commit: string; specHash: string; createdAt: string }
 interface BaselineFile extends BaselineInfo { version: 1; specs: Specs }
+interface GitSnapshot { commit: string; specHash: string }
 const namePattern=/^[a-z0-9][a-z0-9-]{0,63}$/;
 const BASELINE_LIMIT=LIMIT*8;
 
@@ -29,7 +31,7 @@ async function baselineFolder(project: string, create: boolean): Promise<string>
   return path;
 }
 
-async function commitAt(project: string): Promise<string> {
+async function commitAt(project: string): Promise<GitSnapshot> {
   try {
     const dirty=execFileSync('git',['status','--porcelain','--','screen-specs/specs.json'],{cwd:project,encoding:'utf8',stdio:['ignore','pipe','ignore']}).trim();
     if(dirty)throw new AppError(400,'正確なコミットと結び付けるため、screen-specs/specs.jsonを先にコミットしてください。');
@@ -41,7 +43,7 @@ async function commitAt(project: string): Promise<string> {
     const {spec}=await roots(project);
     const current=await bounded(spec,LIMIT);
     if(!committed.equals(current))throw new AppError(400,'Gitのコミット内容と現在の仕様JSONが一致しません。');
-    return value;
+    return {commit:value,specHash:createHash('sha256').update(committed).digest('hex')};
   } catch(error) {
     if(error instanceof AppError)throw error;
     throw new AppError(400,'ベースラインにはGitのコミットが必要です。先に変更をコミットしてください。');
@@ -50,20 +52,26 @@ async function commitAt(project: string): Promise<string> {
 
 export async function saveBaseline(project: string, requestedName: string): Promise<BaselineInfo> {
   const name=checkedName(requestedName);
-  const [{data,revision:specHash},commit]=await Promise.all([readSpecs(project),commitAt(project)]);
-  const info={name,commit,specHash,createdAt:new Date().toISOString()};
+  const [{data,revision},git]=await Promise.all([readSpecs(project),commitAt(project)]);
+  if(revision!==git.specHash)throw new AppError(400,'仕様JSONの読み込み中に内容が変わりました。再実行してください。');
+  const info={name,commit:git.commit,specHash:revision,createdAt:new Date().toISOString()};
   const record: BaselineFile={version:1,...info,specs:data};
-  const path=join(await baselineFolder(project,true),name+'.json');
-  const file=await open(path,'wx',0o600).catch(error=>{
-    if((error as NodeJS.ErrnoException).code==='EEXIST')throw new AppError(409,'同じ名前のベースラインがすでにあります。');
-    throw error;
-  });
+  const folder=await baselineFolder(project,true);
+  const path=join(folder,name+'.json');
+  const temporary=join(folder,'.'+name+'.'+randomUUID()+'.tmp');
+  const contents=JSON.stringify(record,null,2)+'\n';
+  if(Buffer.byteLength(contents)>BASELINE_LIMIT)throw new AppError(413,'ベースラインが大きすぎます。');
   try {
-    const contents=JSON.stringify(record,null,2)+'\n';
-    if(Buffer.byteLength(contents)>BASELINE_LIMIT)throw new AppError(413,'ベースラインが大きすぎます。');
-    await file.writeFile(contents);
+    const file=await open(temporary,'wx',0o600);
+    try { await file.writeFile(contents); await file.sync(); }
+    finally { await file.close(); }
+    try { await link(temporary,path); }
+    catch(error) {
+      if((error as NodeJS.ErrnoException).code==='EEXIST')throw new AppError(409,'同じ名前のベースラインがすでにあります。');
+      throw error;
+    }
   }
-  finally { await file.close(); }
+  finally { await unlink(temporary).catch(()=>{}); }
   return info;
 }
 

@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import {mkdtemp,rm,readFile,writeFile} from 'node:fs/promises';
+import {mkdtemp,rm,readFile,writeFile,readdir} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {fileURLToPath} from 'node:url';
@@ -43,6 +43,7 @@ test('named baselines retain a committed spec snapshot and hash',async t=>{
  assert.match(cmd(dir,'baseline','list'),new RegExp('release-1\\t'+commit+'\\t'+hash));
  assert.deepEqual(JSON.parse(cmd(dir,'baseline','show','release-1')),expected);
  assert.throws(()=>cmd(dir,'baseline','save','release-1'));
+ assert.deepEqual(await readdir(join(dir,'screen-specs','baselines')),['release-1.json']);
  assert.throws(()=>cmd(dir,'baseline','save','../unsafe'));
 });
 test('baseline requires the spec in Git and reads snapshots near the spec size limit',async t=>{
