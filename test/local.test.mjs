@@ -90,6 +90,7 @@ test('status schema preserves the supported workflow states as an optional prope
  assert.equal(schema.$defs.field.required.includes('decision'),false);
  assert.equal(schema.$defs.behavior.required.includes('decision'),false);
  assert.deepEqual(schema.$defs.decision.required,['decidedAt','rationale','rejectedOptions','references']);
+ assert.deepEqual(schema.$defs.question.allOf[1].then.properties.targetId,{minLength:1,pattern:'\\S'});
 });
 test('JSON Schema rejects repeated slashes in image paths',async()=>{
  const schema=JSON.parse(await readFile(new URL('../schemas/screen-specs.schema.json',import.meta.url),'utf8'));
