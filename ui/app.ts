@@ -1,6 +1,6 @@
 import type { ApiState, Screen, Field, Behavior, FieldType, SpecStatus, OpenQuestion, QuestionTargetType } from '../src/types.js';
 type Child = Node | string | number | false | null | undefined | Child[];
-interface InputOptions { rows?: number; choices?: FieldType[]; check?: boolean; placeholder?: string; required?: boolean; max?: number; pattern?: string }
+interface InputOptions { rows?: number; choices?: FieldType[]; check?: boolean; placeholder?: string; required?: boolean; max?: number; pattern?: string; questionTarget?: 'field'|'behavior' }
 function by<T extends HTMLElement = HTMLElement>(id: string): T {
  const node = document.getElementById(id);
  if (!node) throw new Error('要素が見つかりません: ' + id);
@@ -82,8 +82,12 @@ function input<T extends object, K extends keyof T>(label: string, obj: T, key: 
  if(options.required) ctrl.required=true;
  if(options.max && !(ctrl instanceof HTMLSelectElement)) ctrl.maxLength=options.max;
  if(options.pattern && ctrl instanceof HTMLInputElement) ctrl.pattern=options.pattern;
- const update=()=>{obj[key]=(ctrl instanceof HTMLInputElement && options.check ? ctrl.checked : ctrl.value) as T[K];};
- ctrl.addEventListener('input',update); ctrl.addEventListener('change',update);
+ const update=()=>{
+  const previous=String(obj[key]??'');
+  obj[key]=(ctrl instanceof HTMLInputElement && options.check ? ctrl.checked : ctrl.value) as T[K];
+  if(key==='id'&&options.questionTarget&&previous!==String(obj[key]))draft?.questions.forEach(question=>{if(question.targetType===options.questionTarget&&question.targetId===previous)question.targetId=String(obj[key]);});
+ };
+ ctrl.addEventListener('input',update); ctrl.addEventListener('change',()=>{update();if(key==='id'&&options.questionTarget)edit();});
  return options.check?el('label',{class:'check'},ctrl,label):el('label',{},label,ctrl);
 }
 const slug={required:true,max:64,pattern:'[a-z](?:[a-z0-9]|-){0,63}'};
@@ -104,7 +108,12 @@ function edit(){
  const base=card('基本情報',[el('div',{class:'two'},idLabel,input('画面名',draft,'title',{required:true,max:120})),el('div',{class:'two'},input('カテゴリ',draft,'category',{max:80}),statusControl),input('画面の説明',draft,'description',{rows:3,max:3000})],'wide');
  const img=card('参考画像',[input('画像の相対パス（任意）',image,'path',{placeholder:'assets/refund.png',max:260}),input('画像の説明（代替テキスト）',image,'alt',{max:240}),el('p',{class:'quiet'},'screen-specs/assets/ に先に画像を置いてください。PNG・JPEG・WebP・GIF対応。')],'wide');
  const groups=<K extends 'fields' | 'behaviors'>(kind: K, noun: string, make: () => Screen[K][number], renderRow: (row: Screen[K][number]) => Child)=>card(noun,[
-  ...currentDraft[kind].map((row,index)=>el('fieldset',{'data-kind':kind},el('legend',{},noun+' '+(index+1)),renderRow(row),action('この行を削除','secondary danger',()=>{currentDraft[kind].splice(index,1);edit();}))),
+  ...currentDraft[kind].map((row,index)=>el('fieldset',{'data-kind':kind},el('legend',{},noun+' '+(index+1)),renderRow(row),action('この行を削除','secondary danger',()=>{
+   const targetType=kind==='fields'?'field':'behavior';
+   const referenced=currentDraft.questions.filter(question=>question.targetType===targetType&&question.targetId===(row as Field|Behavior).id);
+   if(referenced.length){referenced.forEach(question=>{question.targetType='screen';question.targetId='';});status(referenced.length+'件の未決事項を画面全体の対象に変更しました。');}
+   currentDraft[kind].splice(index,1);edit();
+  }))),
   action('＋ '+noun+'を追加','secondary',()=>{(currentDraft[kind] as (Field | Behavior)[]).push(make());edit();const rows=editor.querySelectorAll('fieldset[data-kind='+kind+']');rows[rows.length-1]?.querySelector('input')?.focus();})
  ],'wide');
  const questionRows=currentDraft.questions.map((question,index)=>{
@@ -114,10 +123,14 @@ function edit(){
   targetType.addEventListener('change',()=>{question.targetType=targetType.value as QuestionTargetType;question.targetId='';edit();});
   const targetId=el('select') as HTMLSelectElement;
   if(question.targetType==='screen')targetId.append(el('option',{value:''},'画面全体'));
-  else if(question.targetType==='field')for(const field of currentDraft.fields)targetId.append(el('option',{value:field.id},field.label+' · '+field.id));
-  else for(const behavior of currentDraft.behaviors)targetId.append(el('option',{value:behavior.id},behavior.title+' · '+behavior.id));
+  else if(question.targetType==='field'){
+   targetId.append(el('option',{value:''},'対象を選択'));
+   for(const field of currentDraft.fields)targetId.append(el('option',{value:field.id},field.label+' · '+field.id));
+  } else {
+   targetId.append(el('option',{value:''},'対象を選択'));
+   for(const behavior of currentDraft.behaviors)targetId.append(el('option',{value:behavior.id},behavior.title+' · '+behavior.id));
+  }
   targetId.value=question.targetId;
-  if(!question.targetId&&question.targetType!=='screen'&&targetId.options.length)question.targetId=targetId.value;
   targetId.addEventListener('change',()=>{question.targetId=targetId.value;});
   const choices=el('textarea',{rows:3,placeholder:'1行に1つずつ入力'}) as HTMLTextAreaElement;
   choices.value=question.options.join('\n');
@@ -142,10 +155,10 @@ function edit(){
  form.append(
   base,img,
   groups('fields','項目',()=>({id:'',label:'',type:'text',required:false,rules:''}), f=>[
-   el('div',{class:'two'},input('項目ID',f,'id',slug),input('項目名',f,'label',{required:true,max:100})),
+   el('div',{class:'two'},input('項目ID',f,'id',{...slug,questionTarget:'field'}),input('項目名',f,'label',{required:true,max:100})),
    el('div',{class:'two'},input('種類',f,'type',{choices:fields}),input('必須',f,'required',{check:true})),input('入力・表示ルール',f,'rules',{rows:2,max:2000})]),
   groups('behaviors','動き',()=>({id:'',title:'',given:'',when:'',then:''}),b=>[
-   el('div',{class:'two'},input('動きのID',b,'id',slug),input('見出し',b,'title',{required:true,max:120})),
+   el('div',{class:'two'},input('動きのID',b,'id',{...slug,questionTarget:'behavior'}),input('見出し',b,'title',{required:true,max:120})),
    input('前提（任意）',b,'given',{rows:2,max:1500}),input('操作・条件',b,'when',{rows:2,max:1500,required:true}),input('期待する結果',b,'then',{rows:2,max:1500,required:true})]),
   questionsCard,
   el('div',{class:'row-actions'},el('button',{type:'submit',class:'button primary',disabled:saving?'':undefined},saving?'保存中…':'保存'),action('キャンセル','secondary',()=>{if(saving||!leaveEdit())return;status();render();focusTitle();}))
