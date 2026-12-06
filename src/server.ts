@@ -8,7 +8,7 @@ import { join } from 'node:path';
 import { AppError, LIMIT, bounded, readSpecs, writeSpecs, readImage } from './storage.js';
 
 const ui = fileURLToPath(new URL('../ui/',import.meta.url));
-const staticAssets: Record<string, [string, string]> = {'/':['index.html','text/html; charset=utf-8'],'/app.js':['app.js','text/javascript; charset=utf-8'],'/style.css':['style.css','text/css; charset=utf-8']};
+const staticAssets: Record<string, [string, string]> = {'/':['index.html','text/html; charset=utf-8'],'/app.js':['app.js','text/javascript; charset=utf-8'],'/style.css':['style.css','text/css; charset=utf-8'],'/src/review.js':['../src/review.js','text/javascript; charset=utf-8']};
 const headers = {
   'Cache-Control':'no-store',
   'X-Content-Type-Options':'nosniff',

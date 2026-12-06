@@ -58,6 +58,8 @@ npx --no-install screen-specs dev
       "category": "アカウント",
       "description": "表示名を変更する画面",
       "status": "draft",
+      "reviewedAt": null,
+      "reviewDueAt": null,
       "image": null,
       "fields": [
         {"id": "display-name", "label": "表示名", "type": "text", "required": true, "rules": "1〜40文字"}
@@ -73,6 +75,7 @@ npx --no-install screen-specs dev
 - IDは英小文字で始まり、英小文字・数字・ハイフンのみ、最大64文字。同種の配列内で重複させない。既存IDは参照を壊さないよう保持する。
 - 項目typeは `text` / `number` / `select` / `boolean` / `date` / `other`。requiredはJSONのboolean。
 - `status` は `draft`（下書き）/ `review`（レビュー待ち）/ `confirmed`（確定）。状態がない既存ファイルは下書きとして読み込まれる。
+- `reviewedAt` と `reviewDueAt` は `YYYY-MM-DD` の有効な日付か `null`。省略された古い値はnullに正規化される。期限切れ表示は日付が今日より前の場合に出る。
 - 画面は最大200件、1画面あたり項目・動きは各80件。画面名120文字、カテゴリ80文字、説明3000文字。
 - 項目名100文字、type32文字、rules2000文字。動きのtitle120文字、given/when/then各1500文字。when/thenは空にしない。
 - imageはnull、または `{"path":"assets/profile.png","alt":"プロフィール編集画面の参考画像"}`。パスは最大260文字、altは240文字。

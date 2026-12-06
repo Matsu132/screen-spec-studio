@@ -33,6 +33,12 @@ function unique<T extends { id: string }>(v: T[], label: string) {
   assert(new Set(v.map(x=>x.id)).size === v.length, label + 'のIDが重複しています。');
   return v;
 }
+function dateOnly(v: unknown, label: string): string | null {
+  if(v===undefined||v===null||v==='')return null;
+  const value=str(v,10,label,true);
+  assert(/^\d{4}-\d{2}-\d{2}$/.test(value)&&!Number.isNaN(Date.parse(value+'T00:00:00.000Z'))&&new Date(value+'T00:00:00.000Z').toISOString().slice(0,10)===value,label+'はYYYY-MM-DD形式の有効な日付を指定してください。');
+  return value;
+}
 export function assetPath(v: unknown) {
   const p = str(v, 260, '画像パス', true);
   assert(p.startsWith('assets/') && p.split('/').every(x => x && x !== '.' && x !== '..' && !/[\\:\u0000-\u001f\u007f]/u.test(x)) && imageTypes[extname(p).toLowerCase()], '画像は assets/ 内のPNG・JPEG・WebP・GIFを指定してください。');
@@ -54,8 +60,10 @@ export function validate(input: unknown): Specs {
     }),'動き');
     const status=s.status===undefined?'draft':str(s.status,16,'仕様の状態',true);
     assert(['draft','review','confirmed'].includes(status),'仕様の状態はdraft・review・confirmedのいずれかを指定してください。');
+    const reviewedAt=dateOnly(s.reviewedAt,'最終確認日');
+    const reviewDueAt=dateOnly(s.reviewDueAt,'再確認期限');
     const image = s.image === null ? null : {path:assetPath(obj(s.image,'画像').path),alt:str(obj(s.image,'画像').alt,240,'画像の説明')};
-    return {id:id(s.id,'画面ID'),title:str(s.title,120,'画面名',true),category:str(s.category,80,'カテゴリ'),description:str(s.description,3000,'画面の説明'),status:status as SpecStatus,image,fields,behaviors};
+    return {id:id(s.id,'画面ID'),title:str(s.title,120,'画面名',true),category:str(s.category,80,'カテゴリ'),description:str(s.description,3000,'画面の説明'),status:status as SpecStatus,reviewedAt,reviewDueAt,image,fields,behaviors};
   }),'画面') };
 }
 export async function bounded(path: string, max: number) {

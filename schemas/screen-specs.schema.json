@@ -63,6 +63,20 @@
           "enum": ["draft", "review", "confirmed"],
           "description": "仕様の確定状態"
         },
+        "reviewedAt": {
+          "oneOf": [
+            {"type": "string", "format": "date", "pattern": "^\\d{4}-\\d{2}-\\d{2}$"},
+            {"type": "null"}
+          ],
+          "description": "最終確認日"
+        },
+        "reviewDueAt": {
+          "oneOf": [
+            {"type": "string", "format": "date", "pattern": "^\\d{4}-\\d{2}-\\d{2}$"},
+            {"type": "null"}
+          ],
+          "description": "次回の再確認期限"
+        },
         "image": {
           "oneOf": [
             {
