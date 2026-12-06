@@ -21,6 +21,8 @@ test('init is explicit, demo exported as structured JSON, existing files kept',a
  const data=JSON.parse(before);
  assert.equal(data.screens[0].status,'draft');
  assert.deepEqual(data.screens[0].questions,[]);
+ assert.equal(data.screens[0].fields[0].decision,null);
+ assert.equal(data.screens[0].behaviors[0].decision,null);
  assert.equal(data.screens[0].image.path,'assets/refund.png');
  assert.equal(data.screens[1].fields.length,0);
  assert.throws(()=>cmd(dir,'init'), /すでにあります/);
@@ -55,17 +57,23 @@ test('local HTTP loads UI and PNG; writes match export and older drafts are reje
  const normalized=structuredClone(read.data);
  normalized.screens[0].title='返金を登録する（確認済み）';
  normalized.screens[0].status='confirmed';
+ normalized.screens[0].fields[0].decision={decidedAt:'2026-12-06',rationale:'金額の誤認を防ぐ',rejectedOptions:['単位を表示しない'],references:['https://example.invalid/decision/1']};
+ normalized.screens[0].behaviors[0].decision={decidedAt:'2026-12-05',rationale:'二重登録を防止する',rejectedOptions:[],references:[]};
  normalized.screens[0].questions=[{id:'amount-tax',targetType:'field',targetId:'amount',question:'金額は税込みですか？',options:['税込み','税抜き'],answer:null}];
  normalized.screens.push({id:'draft-only',title:'画像だけの下書き',category:'試作',description:'',status:'draft',image:{path:'assets/refund.png',alt:'参考'},fields:[],behaviors:[],questions:[]});
  assert.equal((await put({...normalized,version:2})).status,400);
  assert.equal((await put({...normalized,screens:normalized.screens.map((s,i)=>i? s:{...s,status:'unknown'})})).status,400);
  assert.equal((await put({...normalized,screens:normalized.screens.map((s,i)=>i? s:{...s,questions:[{...s.questions[0],targetId:'missing-field'}]})})).status,400);
+ assert.equal((await put({...normalized,screens:normalized.screens.map((s,i)=>i? s:{...s,fields:s.fields.map((field,j)=>j?field:{...field,decision:{...field.decision,decidedAt:'2026-02-31'}})})})).status,400);
+ assert.equal((await put({...normalized,screens:normalized.screens.map((s,i)=>i? s:{...s,fields:s.fields.map((field,j)=>j?field:{...field,decision:{...field.decision,references:['javascript:alert(1)']}})})})).status,400);
  const updated=await put(normalized);
  assert.equal(updated.status,200);
  const saved=(await updated.json()).data;
  assert.equal(saved.screens[0].status,'confirmed');
  assert.equal(saved.screens[0].questions[0].answer,null);
  assert.deepEqual(saved.screens[0].questions[0].options,['税込み','税抜き']);
+ assert.equal(saved.screens[0].fields[0].decision.rationale,'金額の誤認を防ぐ');
+ assert.equal(saved.screens[0].behaviors[0].decision.decidedAt,'2026-12-05');
  assert.equal((await put()).status,409);
  const exported=await fetch(origin+'/api/export');
  assert.match(exported.headers.get('content-disposition'),/attachment/);
@@ -79,6 +87,9 @@ test('status schema preserves the supported workflow states as an optional prope
  assert.equal(schema.$defs.screen.required.includes('questions'),false);
  assert.deepEqual(schema.$defs.question.properties.targetType.enum,['screen','field','behavior']);
  assert.deepEqual(schema.$defs.question.allOf[0].then.properties.targetId,{const:''});
+ assert.equal(schema.$defs.field.required.includes('decision'),false);
+ assert.equal(schema.$defs.behavior.required.includes('decision'),false);
+ assert.deepEqual(schema.$defs.decision.required,['decidedAt','rationale','rejectedOptions','references']);
 });
 test('JSON Schema rejects repeated slashes in image paths',async()=>{
  const schema=JSON.parse(await readFile(new URL('../schemas/screen-specs.schema.json',import.meta.url),'utf8'));

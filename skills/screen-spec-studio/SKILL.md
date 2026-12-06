@@ -61,10 +61,10 @@ npx --no-install screen-specs dev
       "questions": [],
       "image": null,
       "fields": [
-        {"id": "display-name", "label": "表示名", "type": "text", "required": true, "rules": "1〜40文字"}
+        {"id": "display-name", "label": "表示名", "type": "text", "required": true, "rules": "1〜40文字", "decision": null}
       ],
       "behaviors": [
-        {"id": "save-profile", "title": "表示名を保存", "given": "ログイン済み", "when": "有効な表示名を入力して保存する", "then": "更新した表示名を表示する"}
+        {"id": "save-profile", "title": "表示名を保存", "given": "ログイン済み", "when": "有効な表示名を入力して保存する", "then": "更新した表示名を表示する", "decision": null}
       ]
     }
   ]
@@ -75,6 +75,7 @@ npx --no-install screen-specs dev
 - 項目typeは `text` / `number` / `select` / `boolean` / `date` / `other`。requiredはJSONのboolean。
 - `status` は `draft`（下書き）/ `review`（レビュー待ち）/ `confirmed`（確定）。状態がない既存ファイルは下書きとして読み込まれる。
 - `questions` は画面・項目・動きごとの未決事項。回答がnullなら未回答、文字列なら回答済み。対象IDは同じ画面内の項目または動きIDを参照する。省略された古い値は空配列。
+- 項目と動きの `decision` は任意の意思決定記録です。指定する場合は決定日、採用理由、却下案、http/httpsの根拠リンクを含みます。古い仕様で省略された値はnullになります。
 - 画面は最大200件、1画面あたり項目・動きは各80件。画面名120文字、カテゴリ80文字、説明3000文字。
 - 項目名100文字、type32文字、rules2000文字。動きのtitle120文字、given/when/then各1500文字。when/thenは空にしない。
 - imageはnull、または `{"path":"assets/profile.png","alt":"プロフィール編集画面の参考画像"}`。パスは最大260文字、altは240文字。

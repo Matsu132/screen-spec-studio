@@ -1,4 +1,4 @@
-import type { Specs, FieldType, SpecStatus, OpenQuestion, QuestionTargetType } from './types.js';
+import type { Specs, FieldType, SpecStatus, OpenQuestion, QuestionTargetType, DecisionRecord } from './types.js';
 import { errorCode } from './types.js';
 import { constants } from 'node:fs';
 import { mkdir, realpath, open, rename, unlink } from 'node:fs/promises';
@@ -40,17 +40,30 @@ export function assetPath(v: unknown) {
 }
 export function validate(input: unknown): Specs {
   const x = obj(input,'仕様'); assert(x.version === 1, '仕様書のversionは1を指定してください。');
+  const decision=(value: unknown,label: string): DecisionRecord|null=>{
+    if(value===undefined||value===null)return null;
+    const d=obj(value,label);
+    const decidedAt=str(d.decidedAt,10,'決定日',true);
+    const date=new Date(decidedAt+'T00:00:00.000Z');
+    assert(/^\d{4}-\d{2}-\d{2}$/.test(decidedAt)&&!Number.isNaN(date.valueOf())&&date.toISOString().slice(0,10)===decidedAt,'決定日は有効なYYYY-MM-DD形式で指定してください。');
+    const references=list(d.references,10,'根拠リンク').map(link=>{
+      const reference=str(link,1000,'根拠リンク',true);
+      assert(/^https?:\/\/[^\s]+$/i.test(reference),'根拠リンクはhttpまたはhttpsのURLを指定してください。');
+      return reference;
+    });
+    return {decidedAt,rationale:str(d.rationale,2000,'採用理由',true),rejectedOptions:list(d.rejectedOptions,10,'却下案').map(option=>str(option,500,'却下案',true)),references};
+  };
   return { version:1, screens: unique(list(x.screens, 200,'画面').map(value=>{
     const s = obj(value,'画面');
     const fields = unique(list(s.fields, 80,'項目').map(value=>{
       const f = obj(value,'項目'); assert(typeof f.required === 'boolean', '必須の指定が不正です。');
       const type = str(f.type,32,'項目の種類',true);
       assert(['text','number','select','boolean','date','other'].includes(type),'項目の種類が未対応です。');
-      return {id:id(f.id,'項目ID'),label:str(f.label,100,'項目名',true),type:type as FieldType,required:f.required,rules:str(f.rules,2000,'項目ルール')};
+      return {id:id(f.id,'項目ID'),label:str(f.label,100,'項目名',true),type:type as FieldType,required:f.required,rules:str(f.rules,2000,'項目ルール'),decision:decision(f.decision,'項目の意思決定')};
     }),'項目');
     const behaviors = unique(list(s.behaviors,80,'動き').map(value=>{
       const b = obj(value,'動き');
-      return {id:id(b.id,'動きのID'),title:str(b.title,120,'動きのタイトル',true),given:str(b.given,1500,'前提'),when:str(b.when,1500,'操作・条件',true),then:str(b.then,1500,'期待する結果',true)};
+      return {id:id(b.id,'動きのID'),title:str(b.title,120,'動きのタイトル',true),given:str(b.given,1500,'前提'),when:str(b.when,1500,'操作・条件',true),then:str(b.then,1500,'期待する結果',true),decision:decision(b.decision,'動きの意思決定')};
     }),'動き');
     const status=s.status===undefined?'draft':str(s.status,16,'仕様の状態',true);
     assert(['draft','review','confirmed'].includes(status),'仕様の状態はdraft・review・confirmedのいずれかを指定してください。');
