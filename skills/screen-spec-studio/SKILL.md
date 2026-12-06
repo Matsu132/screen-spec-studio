@@ -42,6 +42,7 @@ npx --no-install screen-specs dev
 - 既定URLは `http://127.0.0.1:4173`。使用中なら `npx --no-install screen-specs dev --port 4180`。
 - 起動は必要な場合だけ行う。仕様を読むだけならJSONを直接読むか `npx --no-install screen-specs export` を使う。
 - `export` はJSONを標準出力へ出す。UIの「JSONを出力」も利用できる。ローカル専用のHost・Origin検証を無効化して共有サーバーとして公開しない。
+- リリース時点の仕様を固定する場合は、`screen-specs/specs.json` をGitへコミットしてから `npx --no-install screen-specs baseline save <name>` を実行する。`baseline list` で記録を確認し、`baseline show <name>` で保存時のJSONを再出力する。既存名の上書きはできない。
 - ライブラリを更新したらインストール済みのREADMEとpackage.jsonでバージョン・必要なNode.jsを確認する。
 
 ## データ形式

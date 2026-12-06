@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { execFileSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
 import {mkdtemp,rm,readFile} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
@@ -9,6 +10,7 @@ import {start} from '../dist/src/server.js';
 
 const cli=fileURLToPath(new URL('../dist/src/cli.js',import.meta.url));
 const cmd=(cwd,...args)=>execFileSync(process.execPath,[cli,...args],{cwd,encoding:'utf8',stdio:['ignore','pipe','pipe']});
+const git=(cwd,...args)=>execFileSync('git',args,{cwd,encoding:'utf8',stdio:['ignore','pipe','pipe']}).trim();
 async function project(t,demo){
  const dir=await mkdtemp(join(tmpdir(),'screen-specs-test-'));
  t.after(()=>rm(dir,{recursive:true,force:true}));
@@ -28,6 +30,20 @@ test('init is explicit, demo exported as structured JSON, existing files kept',a
 test('empty project can start without a reference image',async t=>{
  const dir=await project(t,false);
  assert.deepEqual(JSON.parse(cmd(dir,'export')),{version:1,screens:[]});
+});
+test('named baselines retain a committed spec snapshot and hash',async t=>{
+ const dir=await project(t,true);
+ git(dir,'init','-q');git(dir,'config','user.name','Screen Specs Test');git(dir,'config','user.email','screen-specs@example.invalid');
+ git(dir,'add','screen-specs/specs.json');git(dir,'commit','-m','release specification');
+ const expected=JSON.parse(cmd(dir,'export'));
+ const commit=git(dir,'rev-parse','HEAD');
+ const bytes=await readFile(join(dir,'screen-specs','specs.json'));
+ const hash=createHash('sha256').update(bytes).digest('hex');
+ assert.match(cmd(dir,'baseline','save','release-1'),/release-1/);
+ assert.match(cmd(dir,'baseline','list'),new RegExp('release-1\\t'+commit+'\\t'+hash));
+ assert.deepEqual(JSON.parse(cmd(dir,'baseline','show','release-1')),expected);
+ assert.throws(()=>cmd(dir,'baseline','save','release-1'));
+ assert.throws(()=>cmd(dir,'baseline','save','../unsafe'));
 });
 test('local HTTP loads UI and PNG; writes match export and older drafts are rejected',async t=>{
  const dir=await project(t,true);
