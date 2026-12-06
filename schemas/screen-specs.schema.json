@@ -207,6 +207,9 @@
       "allOf": [{
         "if": {"properties": {"targetType": {"const": "screen"}}, "required": ["targetType"]},
         "then": {"properties": {"targetId": {"const": ""}}}
+      }, {
+        "if": {"properties": {"targetType": {"enum": ["field", "behavior"]}}, "required": ["targetType"]},
+        "then": {"properties": {"targetId": {"minLength": 1, "pattern": "\\S"}}}
       }]
     }
   }

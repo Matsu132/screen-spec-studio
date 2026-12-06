@@ -85,7 +85,7 @@ function input<T extends object, K extends keyof T>(label: string, obj: T, key: 
  const update=()=>{
   const previous=String(obj[key]??'');
   obj[key]=(ctrl instanceof HTMLInputElement && options.check ? ctrl.checked : ctrl.value) as T[K];
-  if(key==='id'&&options.questionTarget&&previous!==String(obj[key]))draft?.questions.forEach(question=>{if(question.targetType===options.questionTarget&&question.targetId===previous)question.targetId=String(obj[key]);});
+  if(key==='id'&&options.questionTarget&&previous!==''&&previous!==String(obj[key]))draft?.questions.forEach(question=>{if(question.targetType===options.questionTarget&&question.targetId===previous)question.targetId=String(obj[key]);});
  };
  ctrl.addEventListener('input',update); ctrl.addEventListener('change',()=>{update();if(key==='id'&&options.questionTarget)edit();});
  return options.check?el('label',{class:'check'},ctrl,label):el('label',{},label,ctrl);
