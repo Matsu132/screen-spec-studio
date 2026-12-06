@@ -48,6 +48,13 @@ function renderList(){
 }
 function leaveEdit(){if(editing&&!confirm('保存していない編集中の内容を破棄しますか？'))return false;editing=false;draft=null;return true;}
 function begin(s: Screen | null){if(saving||!leaveEdit())return;draft=s?copy(s):{id:'',title:'',category:'',description:'',image:null,fields:[],behaviors:[]};editing=true;editingOrigin=s?.id??null;status();render();focusTitle();}
+function uniqueRecordIds(records: unknown[]): boolean {
+ const ids=new Set<string>();
+ return records.every(record=>{
+  if(!record||typeof record!=='object'||!('id' in record)||typeof record.id!=='string'||ids.has(record.id))return false;
+  ids.add(record.id);return true;
+ });
+}
 function validateComparison(value: unknown): value is Specs {
  if(!value || typeof value!=='object')return false;
  const data=value as Partial<Specs>;
@@ -56,7 +63,7 @@ function validateComparison(value: unknown): value is Specs {
  return data.screens.every(screen=>{
   if(!screen || typeof screen.id!=='string' || ids.has(screen.id) || !Array.isArray(screen.fields) || !Array.isArray(screen.behaviors))return false;
   ids.add(screen.id);
-  return screen.fields.every(field=>field && typeof field.id==='string') && screen.behaviors.every(behavior=>behavior && typeof behavior.id==='string');
+  return uniqueRecordIds(screen.fields) && uniqueRecordIds(screen.behaviors);
  });
 }
 function displayValue(value: unknown){
