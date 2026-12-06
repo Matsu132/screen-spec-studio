@@ -27,6 +27,7 @@ description: Screen Spec Studioの仕様データ、CLI、ローカルHTTP、保
 - 編集は読み込み時のrevisionを送り、保存直前に再確認する。HTTP 409時は下書きを維持し、再読み込みで黙って破棄しない。
 - 一時ファイルへ排他的に書き、renameで置換し、失敗時は一時ファイルを片付ける。プロセス内の保存キューを維持する。
 - 仕様書は512 KiB、画像は5 MiB。読み込み中の増大にも上限を適用する。
+- 承認・配布時点の仕様は `baseline save <name>` で固定する。`screen-specs/specs.json` をGitへコミット済みにし、ベースラインは `screen-specs/baselines/` に排他的に保存する。`baseline list` はコミット・仕様ハッシュを示し、`baseline show <name>` は保存データをJSONで出力する。
 - assets配下のPNG/JPEG/WebP/GIFのみ。外部URL、SVG、パストラバーサル、シンボリックリンク、通常ファイル以外を許可しない。
 - 画像に描かれた内容から未登録の仕様を確定しない。参考画像と構造化仕様を区別する。
 

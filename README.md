@@ -36,6 +36,18 @@ npx --no-install screen-specs dev
 
 正本は `screen-specs/specs.json` の1ファイルです。必要な画像と一緒にGitで履歴を管理できます。変更前に画面を読み込んでいない場合や、他で保存済みの変更がある場合は上書きしません。既存の `screen-specs/` がある場所で `init` は上書きせず停止します。
 
+### リリース用ベースライン
+
+承認・配布時点の仕様を後から開き直すには、仕様JSONをGitへコミットしてから名前付きベースラインを保存します。Gitコミットと仕様ファイルのSHA-256、仕様のコピーを `screen-specs/baselines/` に記録します。同じ名前では上書きしません。
+
+```sh
+npx --no-install screen-specs baseline save release-2026-06
+npx --no-install screen-specs baseline list
+npx --no-install screen-specs baseline show release-2026-06 > release-specs.json
+```
+
+`show` は保存時点の仕様JSONを標準出力へ出します。UIの差分比較で開く場合は、出力ファイルを比較元として選択できます。
+
 ## スコープ
 サーバーは127.0.0.1のみで待ち受け、外部API、DB、クラウド、実行時依存を使いません。画像は1枚5 MiB、仕様書は512 KiBまで。まだテスト結果やStorybookには連携しません。「未定義」は仕様の有無を表し、実装の検証済みを意味しません。複数人同時編集の保証はありません。
 
