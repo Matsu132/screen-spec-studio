@@ -2,9 +2,17 @@ import type { Field, Screen, Specs } from './types.js';
 
 const columns = ['screen_id','screen_title','category','description','field_id','field_label','field_type','required','rules'] as const;
 type Column = typeof columns[number];
+const formulaPrefix = /^[\s\u0000-\u001f]*[=+\-@]/;
 
 function quote(value: string): string {
-  return /[",\r\n]/.test(value) ? `"${value.replaceAll('"','""')}"` : value;
+  const safe=value.startsWith("'")||formulaPrefix.test(value)?"'"+value:value;
+  return /[",\r\n]/.test(safe) ? `"${safe.replaceAll('"','""')}"` : safe;
+}
+
+function restoreSpreadsheetText(value: string): string {
+  if(value.startsWith("''"))return value.slice(1);
+  if(value.startsWith("'")&&formulaPrefix.test(value.slice(1)))return value.slice(1);
+  return value;
 }
 
 export function formatCsv(specs: Specs): string {
@@ -21,13 +29,21 @@ export function formatCsv(specs: Specs): string {
 
 function parseRows(text: string): string[][] {
   const rows: string[][] = [];
-  let row: string[] = [], value = '', quoted = false;
+  let row: string[] = [], value = '', quoted = false, afterQuote = false;
   for (let i=0; i<text.length; i++) {
     const c=text[i];
     if (quoted) {
       if (c==='"' && text[i+1]==='"') { value+='"'; i++; }
-      else if (c==='"') quoted=false;
+      else if (c==='"') {quoted=false;afterQuote=true;}
       else value+=c;
+    } else if (afterQuote) {
+      if(c===','){row.push(value);value='';afterQuote=false;}
+      else if(c==='\n'||c==='\r'){
+        if(c==='\r'&&text[i+1]==='\n')i++;
+        row.push(value);value='';afterQuote=false;
+        if(row.some(cell=>cell!==''))rows.push(row);
+        row=[];
+      } else throw new Error('CSVの閉じ引用符の後に余分な文字があります。');
     } else if (c==='"') {
       if (value) throw new Error('CSVの引用符の位置が不正です。');
       quoted=true;
@@ -51,7 +67,7 @@ export function importCsv(text: string, original: Specs): { data: Specs; screens
   const imported = new Map<string,{screen: Omit<Screen,'image'|'fields'|'behaviors'>; fields: Map<string,Field>}>();
   for (const [index, values] of rows.slice(1).entries()) {
     if (values.length!==columns.length) throw new Error(`${index+2}行目の列数が一致しません。`);
-    const record=Object.fromEntries(columns.map((name,i)=>[name,values[i]])) as Record<Column,string>;
+    const record=Object.fromEntries(columns.map((name,i)=>[name,restoreSpreadsheetText(values[i])])) as Record<Column,string>;
     const {screen_id,screen_title,category,description,field_id,field_label,field_type,required,rules}=record;
     if (!screen_id || !screen_title) throw new Error(`${index+2}行目に画面IDまたは画面名がありません。`);
     let group=imported.get(screen_id);

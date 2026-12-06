@@ -6,6 +6,7 @@ import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {start} from '../dist/src/server.js';
+import {formatCsv,importCsv} from '../dist/src/csv.js';
 
 const cli=fileURLToPath(new URL('../dist/src/cli.js',import.meta.url));
 const cmd=(cwd,...args)=>execFileSync(process.execPath,[cli,...args],{cwd,encoding:'utf8',stdio:['ignore','pipe','pipe']});
@@ -47,6 +48,17 @@ test('CSV export and import update matching records while preserving other scree
  await writeFile(path,'screen_id,screen_title,category,description,field_id,field_label,field_type,required,rules\r\ninvalid-screen,失敗,,,field,項目,unknown,true,\r\n');
  assert.throws(()=>cmd(dir,'import','--format','csv',path));
  assert.equal(cmd(dir,'export'),before);
+});
+test('CSV spreadsheet exports neutralize formulas and the importer rejects malformed quoted cells',()=>{
+ const specs={version:1,screens:[{id:'screen-one',title:'=1+1',category:'+1+1',description:'@SUM(A1:A2)',image:null,fields:[],behaviors:[]}]};
+ const csv=formatCsv(specs);
+ assert.ok(csv.includes("screen-one,'=1+1,'+1+1,'@SUM(A1:A2),"));
+ const restored=importCsv(csv,{version:1,screens:[]}).data.screens[0];
+ assert.equal(restored.title,'=1+1');
+ assert.equal(restored.category,'+1+1');
+ assert.equal(restored.description,'@SUM(A1:A2)');
+ const header='screen_id,screen_title,category,description,field_id,field_label,field_type,required,rules';
+ assert.throws(()=>importCsv(header+'\r\nscreen-one,"title"x,category,description,,,,,\r\n',{version:1,screens:[]}),/閉じ引用符/);
 });
 test('local HTTP loads UI and PNG; writes match export and older drafts are rejected',async t=>{
  const dir=await project(t,true);

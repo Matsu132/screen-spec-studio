@@ -43,6 +43,7 @@ npx --no-install screen-specs dev
 - 起動は必要な場合だけ行う。仕様を読むだけならJSONを直接読むか `npx --no-install screen-specs export` を使う。
 - `export` はJSONを標準出力へ出す。UIの「JSONを出力」も利用できる。ローカル専用のHost・Origin検証を無効化して共有サーバーとして公開しない。
 - `export --format csv` は画面一覧と項目表を出力する。`import --format csv FILE` はCSVに含まれる画面と項目をIDで追加・更新し、既存の画像・動き、およびCSVにないレコードを保持する。CSVの列は固定で、必須欄は `true` / `false`。取り込み前にバックアップし、列名・必須値・項目種類のエラーを確認する。
+- CSV出力は数式として実行される文字列を保護し、このツールで再取り込みする場合は保護記号を元に戻す。不正な引用符の後に余分な文字があるCSVは取り込まない。
 - ライブラリを更新したらインストール済みのREADMEとpackage.jsonでバージョン・必要なNode.jsを確認する。
 
 ## データ形式
