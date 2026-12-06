@@ -1,4 +1,5 @@
 import type { ApiState, Screen, Field, Behavior, FieldType, SpecStatus } from '../src/types.js';
+import { categoryLabel, filterScreens, screenCategories } from '../src/filter.js';
 type Child = Node | string | number | false | null | undefined | Child[];
 interface InputOptions { rows?: number; choices?: FieldType[]; check?: boolean; placeholder?: string; required?: boolean; max?: number; pattern?: string }
 function by<T extends HTMLElement = HTMLElement>(id: string): T {
@@ -12,7 +13,8 @@ const statusLabels: Record<SpecStatus,string> = {draft:'下書き',review:'レ�
 const typeLabels: Record<FieldType, string> = {text:'文字',number:'数値',select:'選択式',boolean:'はい／いいえ',date:'日付',other:'その他'};
 const copy = <T,>(x: T): T => structuredClone(x);
 let state: ApiState | undefined, selected: string | undefined, editing=false, draft: Screen | null = null, saving=false;
-const list=by('screens'), editor=by('editor'), query=by<HTMLInputElement>('query'), statusFilter=by<HTMLSelectElement>('status-filter'), notice=by('status');
+let availableCategories: string[] = [], selectedCategory: string | null = null;
+const list=by('screens'), editor=by('editor'), query=by<HTMLInputElement>('query'), categoryFilter=by<HTMLSelectElement>('category-filter'), statusFilter=by<HTMLSelectElement>('status-filter'), notice=by('status');
 function el<K extends keyof HTMLElementTagNameMap>(tag: K, attrs: Record<string, string | number | undefined> = {}, ...children: Child[]): HTMLElementTagNameMap[K]{
  const node=document.createElement(tag);
  for (const [key,value] of Object.entries(attrs)) { if(value!==undefined && value!==null) node.setAttribute(key,String(value)); }
@@ -32,12 +34,11 @@ function item(label: string,value: string){const w=el('div');w.append(el('dt',{}
 function card(title: string,content: Child,cls=''){return el('section',{class:'card '+cls},el('h2',{},title),content);}
 function renderList(){
  if(!state)return;
- const terms=query.value.trim().toLocaleLowerCase().split(/\s+/).filter(Boolean);
- const rows=state.data.screens.filter(s=>{
-  if(statusFilter.value!=='all'&&s.status!==statusFilter.value)return false;
-  const searchable=[s.title,s.id,s.category,s.description,...s.fields.map(f=>f.label),...s.behaviors.map(b=>b.title)].join(' ').toLocaleLowerCase();
-  return terms.every(t=>searchable.includes(t));
- });
+ availableCategories=screenCategories(state.data.screens);
+ if(selectedCategory!==null&&!availableCategories.includes(selectedCategory))selectedCategory=null;
+ categoryFilter.replaceChildren(el('option',{value:'all'},'すべてのカテゴリ'),...availableCategories.map((value,index)=>el('option',{value:'category-'+index},categoryLabel(value))));
+ categoryFilter.value=selectedCategory===null?'all':'category-'+availableCategories.indexOf(selectedCategory);
+ const rows=filterScreens(state.data.screens,query.value,selectedCategory,statusFilter.value as SpecStatus|'all');
  by('count').textContent=rows.length+'件／全'+state.data.screens.length+'件';
  list.replaceChildren();
  for(const s of rows){
@@ -132,6 +133,7 @@ function render(){
  if(s)show(s);else editor.replaceChildren(el('div',{class:'card empty'},el('h1',{tabindex:'-1'},'画面仕様を追加しましょう'),el('p',{class:'quiet'},'画像だけでも登録できます。項目・動きのルールはあとから追加できます。'),action('＋ 画面を作成','primary',()=>begin(null))));
 }
 query.addEventListener('input',renderList);
+categoryFilter.addEventListener('change',()=>{const index=Number(categoryFilter.value.slice('category-'.length));selectedCategory=categoryFilter.value==='all'?null:availableCategories[index]??null;renderList();});
 statusFilter.addEventListener('change',renderList);
 by('add-screen').addEventListener('click',()=>begin(null));
 (async()=>{try{

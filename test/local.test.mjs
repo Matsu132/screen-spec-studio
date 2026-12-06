@@ -6,6 +6,7 @@ import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {start} from '../dist/src/server.js';
+import {categoryLabel,filterScreens,screenCategories} from '../dist/src/filter.js';
 
 const cli=fileURLToPath(new URL('../dist/src/cli.js',import.meta.url));
 const cmd=(cwd,...args)=>execFileSync(process.execPath,[cli,...args],{cwd,encoding:'utf8',stdio:['ignore','pipe','pipe']});
@@ -29,6 +30,15 @@ test('empty project can start without a reference image',async t=>{
  const dir=await project(t,false);
  assert.deepEqual(JSON.parse(cmd(dir,'export')),{version:1,screens:[]});
 });
+test('category named all remains selectable separately from the all-categories filter',()=>{
+ const screens=[{id:'one',title:'All category',category:'all',description:'',status:'draft',image:null,fields:[],behaviors:[]},{id:'two',title:'Other',category:'other',description:'',status:'draft',image:null,fields:[],behaviors:[]}];
+ assert.deepEqual(filterScreens(screens,'','all','all').map(screen=>screen.id),['one']);
+ assert.deepEqual(filterScreens(screens,'',null,'all').map(screen=>screen.id),['one','two']);
+ assert.deepEqual(screenCategories(screens),['all','other']);
+});
+test('empty and literal 未分類 categories have distinct labels',()=>{
+ assert.deepEqual(['','未分類'].map(categoryLabel),['（空欄）','未分類']);
+});
 test('local HTTP loads UI and PNG; writes match export and older drafts are rejected',async t=>{
  const dir=await project(t,true);
  const {server,origin}=await start(dir,{port:0});
@@ -39,6 +49,10 @@ test('local HTTP loads UI and PNG; writes match export and older drafts are reje
  const script=await fetch(origin+'/app.js');
  assert.match(script.headers.get('content-type'),/javascript/);
  assert.match(await script.text(),/function renderList/);
+ const filterModule=await fetch(origin+'/src/filter.js');
+ assert.equal(filterModule.status,200);
+ assert.match(filterModule.headers.get('content-type'),/javascript/);
+ assert.match(await filterModule.text(),/function filterScreens/);
  const css=await fetch(origin+'/style.css');
  assert.equal(css.status,200);
  assert.match(await css.text(),/prefers-reduced-motion/);
@@ -70,6 +84,15 @@ test('status schema preserves the supported workflow states as an optional prope
  const schema=JSON.parse(await readFile(new URL('../schemas/screen-specs.schema.json',import.meta.url),'utf8'));
  assert.equal(schema.$defs.screen.required.includes('status'),false);
  assert.deepEqual(schema.$defs.screen.properties.status.enum,['draft','review','confirmed']);
+});
+test('category and status filters combine with existing text search',async t=>{
+ const dir=await project(t,true);
+ const specs=JSON.parse(cmd(dir,'export'));
+ specs.screens[1].status='confirmed';
+ assert.deepEqual(screenCategories(specs.screens),['返金']);
+ assert.deepEqual(filterScreens(specs.screens,'一覧','返金','confirmed').map(s=>s.id),['refund-list']);
+ assert.deepEqual(filterScreens(specs.screens,'一覧','all','draft'),[]);
+ assert.deepEqual(filterScreens(specs.screens,'一覧','unknown','all'),[]);
 });
 test('JSON Schema rejects repeated slashes in image paths',async()=>{
  const schema=JSON.parse(await readFile(new URL('../schemas/screen-specs.schema.json',import.meta.url),'utf8'));
