@@ -19,6 +19,7 @@
   },
   "include": [
     "src/**/*.ts",
-    "ui/**/*.ts"
+    "ui/**/*.ts",
+    "src/markdown.ts"
   ]
 }

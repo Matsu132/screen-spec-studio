@@ -1,11 +1,13 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { execFileSync } from 'node:child_process';
+import {existsSync} from 'node:fs';
 import {mkdtemp,rm} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
-import {join} from 'node:path';
+import {join,resolve} from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {start} from '../dist/src/server.js';
+import {formatMarkdown} from '../dist/src/markdown.js';
 
 const cli=fileURLToPath(new URL('../dist/src/cli.js',import.meta.url));
 const cmd=(cwd,...args)=>execFileSync(process.execPath,[cli,...args],{cwd,encoding:'utf8',stdio:['ignore','pipe','pipe']});
@@ -21,12 +23,30 @@ test('init is explicit, demo exported as structured JSON, existing files kept',a
  const data=JSON.parse(before);
  assert.equal(data.screens[0].image.path,'assets/refund.png');
  assert.equal(data.screens[1].fields.length,0);
+ const markdown=cmd(dir,'export','--format','markdown');
+ assert.match(markdown,/^# 画面仕様書/m);
+ assert.match(markdown,/\| 金額 \| number \| はい \| 1円以上の整数を入力する。 \|/);
+ assert.match(markdown,/assets\/refund\.png/);
+ const imageReference=markdown.match(/!\[[^\]]*\]\(([^)]+)\)/)?.[1];
+ assert.ok(imageReference);
+ assert.equal(existsSync(resolve(dir,'screen-specs',imageReference)),true);
  assert.throws(()=>cmd(dir,'init'), /すでにあります/);
  assert.equal(cmd(dir,'export'),before);
 });
 test('empty project can start without a reference image',async t=>{
  const dir=await project(t,false);
  assert.deepEqual(JSON.parse(cmd(dir,'export')),{version:1,screens:[]});
+});
+test('Markdown safely escapes image alt text and path delimiters',()=>{
+ const markdown=formatMarkdown({version:1,screens:[{id:'test',title:'test',category:'',description:'',image:{path:'assets/refund).png',alt:'foo](https://example.invalid/pixel.png)'},fields:[],behaviors:[]}]});
+ assert.match(markdown,/!\[foo\\\]\(https:\/\/example\.invalid\/pixel\.png\)\]\(assets\/refund%29\.png\)/);
+ assert.doesNotMatch(markdown,/!\[foo\]\(https:\/\/example\.invalid\/pixel\.png\)/);
+});
+test('Markdown free text cannot introduce remote image syntax',()=>{
+ const markdown=formatMarkdown({version:1,screens:[{id:'test',title:'test',category:'',description:'![screen](https://example.invalid/screen.png)',image:null,fields:[{id:'field',label:'Field',type:'text',required:false,rules:'![field](https://example.invalid/field.png)'}],behaviors:[]}]});
+ assert.match(markdown,/\\!\[screen\]\(https:\/\/example\.invalid\/screen\.png\)/);
+ assert.match(markdown,/\\!\[field\]\(https:\/\/example\.invalid\/field\.png\)/);
+ assert.doesNotMatch(markdown,/\n- 説明: !\[/);
 });
 test('local HTTP loads UI and PNG; writes match export and older drafts are rejected',async t=>{
  const dir=await project(t,true);
