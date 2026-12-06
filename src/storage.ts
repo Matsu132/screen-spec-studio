@@ -7,6 +7,7 @@ import { createHash, randomUUID } from 'node:crypto';
 
 export const LIMIT = 512 * 1024;
 const imageTypes: Record<string, string> = { '.png':'image/png', '.jpg':'image/jpeg', '.jpeg':'image/jpeg', '.webp':'image/webp', '.gif':'image/gif' };
+const imageExtensions: Record<string,string> = {'image/png':'.png','image/jpeg':'.jpg','image/webp':'.webp','image/gif':'.gif'};
 export class AppError extends Error {
   status: number;
   constructor(status: number, message: string) { super(message); this.status = status; }
@@ -112,6 +113,26 @@ export async function readImage(project: string, path: unknown) {
   if (!real.startsWith(assets+sep) || real !== expected) throw new AppError(400,'画像は assets/ 内の通常ファイルを指定してください。');
   const data = await bounded(real,5 * 1024 * 1024);
   return {data, type:imageTypes[extname(real).toLowerCase()]};
+}
+export async function writeImage(project: string, type: string, data: Uint8Array) {
+  const ext=imageExtensions[type];
+  if (!ext) throw new AppError(400,'PNG・JPEG・WebP・GIFの画像を選択してください。');
+  if (!data.length || data.length>5*1024*1024) throw new AppError(413,'画像は1枚5 MiB以下にしてください。');
+  const bytes=Buffer.from(data);
+  const valid=type==='image/png' ? bytes.subarray(0,8).equals(Buffer.from([137,80,78,71,13,10,26,10]))
+    : type==='image/jpeg' ? bytes[0]===255&&bytes[1]===216&&bytes[2]===255
+    : type==='image/gif' ? ['GIF87a','GIF89a'].includes(bytes.subarray(0,6).toString('ascii'))
+    : bytes.subarray(0,4).toString('ascii')==='RIFF'&&bytes.subarray(8,12).toString('ascii')==='WEBP';
+  if (!valid) throw new AppError(400,'ファイルの内容と画像形式が一致しません。');
+  const {folder}=await roots(project);
+  const dir=join(folder,'assets');
+  const realAssets=await realpath(dir);
+  if(realAssets!==dir)throw new AppError(400,'assets ディレクトリの保存先が不正です。');
+  const name='upload-'+randomUUID()+ext;
+  const f=await open(join(dir,name),'wx',0o600);
+  try { await f.writeFile(bytes); }
+  finally { await f.close(); }
+  return {path:'assets/'+name,size:bytes.length,type};
 }
 export async function init(project: string, demo: boolean, templates: string) {
   const dir = join(await realpath(resolve(project)),'screen-specs');
