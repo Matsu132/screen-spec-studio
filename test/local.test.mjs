@@ -40,6 +40,10 @@ test('local HTTP loads UI and PNG; writes match export and older drafts are reje
  const script=await fetch(origin+'/app.js');
  assert.match(script.headers.get('content-type'),/javascript/);
  assert.match(await script.text(),/function renderList/);
+ const filterModule=await fetch(origin+'/src/filter.js');
+ assert.equal(filterModule.status,200);
+ assert.match(filterModule.headers.get('content-type'),/javascript/);
+ assert.match(await filterModule.text(),/function filterScreens/);
  const css=await fetch(origin+'/style.css');
  assert.equal(css.status,200);
  assert.match(await css.text(),/prefers-reduced-motion/);
@@ -67,9 +71,9 @@ test('local HTTP loads UI and PNG; writes match export and older drafts are reje
  assert.deepEqual(await exported.json(),normalized);
  assert.deepEqual(JSON.parse(cmd(dir,'export')),normalized);
 });
-test('status schema enumerates the supported workflow states',async()=>{
+test('status schema preserves the supported workflow states as an optional property',async()=>{
  const schema=JSON.parse(await readFile(new URL('../schemas/screen-specs.schema.json',import.meta.url),'utf8'));
- assert.ok(schema.$defs.screen.required.includes('status'));
+ assert.equal(schema.$defs.screen.required.includes('status'),false);
  assert.deepEqual(schema.$defs.screen.properties.status.enum,['draft','review','confirmed']);
 });
 test('category and status filters combine with existing text search',async t=>{
@@ -80,4 +84,12 @@ test('category and status filters combine with existing text search',async t=>{
  assert.deepEqual(filterScreens(specs.screens,'一覧','返金','confirmed').map(s=>s.id),['refund-list']);
  assert.deepEqual(filterScreens(specs.screens,'一覧','all','draft'),[]);
  assert.deepEqual(filterScreens(specs.screens,'一覧','unknown','all'),[]);
+});
+test('JSON Schema rejects repeated slashes in image paths',async()=>{
+ const schema=JSON.parse(await readFile(new URL('../schemas/screen-specs.schema.json',import.meta.url),'utf8'));
+ const pattern=new RegExp(schema.$defs.image.properties.path.pattern);
+ assert.equal(pattern.test('assets/ref.png'),true);
+ assert.equal(pattern.test('assets/images/ref.png'),true);
+ assert.equal(pattern.test('assets//ref.png'),false);
+ assert.equal(pattern.test('assets/images//ref.png'),false);
 });
