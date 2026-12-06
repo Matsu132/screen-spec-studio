@@ -15,7 +15,11 @@ function cell(value: string): string {
 }
 
 function imagePath(path: string): string {
-  return path.split('/').map(encodeURIComponent).join('/');
+  return path.split('/').map(part=>encodeURIComponent(part).replaceAll('(','%28').replaceAll(')','%29')).join('/');
+}
+
+function imageAlt(value: string): string {
+  return text(value).replaceAll('[','\\[').replaceAll(']','\\]');
 }
 
 function fieldRow(field: Field): string {
@@ -43,7 +47,7 @@ function screenSection(screen: Screen): string[] {
   ];
 
   if (screen.image) {
-    lines.push(`- 参考画像: ![${text(screen.image.alt)}](${imagePath(screen.image.path)})`);
+    lines.push(`- 参考画像: ![${imageAlt(screen.image.alt)}](${imagePath(screen.image.path)})`);
   }
 
   lines.push('', '### 項目', '');
