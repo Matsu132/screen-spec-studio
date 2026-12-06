@@ -30,6 +30,12 @@ test('empty project can start without a reference image',async t=>{
  const dir=await project(t,false);
  assert.deepEqual(JSON.parse(cmd(dir,'export')),{version:1,screens:[]});
 });
+test('category named all remains selectable separately from the all-categories filter',()=>{
+ const screens=[{id:'one',title:'All category',category:'all',description:'',status:'draft',image:null,fields:[],behaviors:[]},{id:'two',title:'Other',category:'other',description:'',status:'draft',image:null,fields:[],behaviors:[]}];
+ assert.deepEqual(filterScreens(screens,'','all','all').map(screen=>screen.id),['one']);
+ assert.deepEqual(filterScreens(screens,'',null,'all').map(screen=>screen.id),['one','two']);
+ assert.deepEqual(screenCategories(screens),['all','other']);
+});
 test('local HTTP loads UI and PNG; writes match export and older drafts are rejected',async t=>{
  const dir=await project(t,true);
  const {server,origin}=await start(dir,{port:0});
